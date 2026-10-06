@@ -9,6 +9,7 @@
 import { keypair, sign, verify } from '../dilithium/index';
 import { pubkeyToAddress } from '../address';
 import { shake256Bytes } from "../sha3";
+import { sha3 } from '../sha3';
 
 // ═══════════════════════════════════════════
 // TYPES
@@ -183,10 +184,25 @@ export function signDidOperation(
   secretKey: Uint8Array,
   operation: "create" | "update" | "deactivate",
   csmAddress: string,
-  timestamp?: number
+  version: number,
+  bindingHashHex?: string
 ): { signature: Uint8Array; message: string } {
-  const ts = timestamp || Math.floor(Date.now() / 1000);
-  const message = `did:${operation}:${csmAddress}:${ts}`;
+  let message: string;
+
+  if (operation === "create") {
+    if (!bindingHashHex) {
+      throw new Error("bindingHashHex required for create");
+    }
+    message = `did:create:${csmAddress}:1:${bindingHashHex}`;
+  } else if (operation === "update") {
+    if (!bindingHashHex) {
+      throw new Error("bindingHashHex required for update");
+    }
+    message = `did:update:${csmAddress}:${version}:${bindingHashHex}`;
+  } else {
+    message = `did:deactivate:${csmAddress}:${version}`;
+  }
+
   const signature = sign(secretKey, new TextEncoder().encode(message));
   return { signature, message };
 }
@@ -247,4 +263,53 @@ export function createDidCommService(endpoint: string, id: string = "#didcomm"):
 
 export function createLinkedDomainsService(origin: string, id: string = "#domains"): CrestService {
   return { id, type: "LinkedDomains", serviceEndpoint: origin };
+}
+
+// ═══════════════════════════════════════════
+// DID BINDING HASH — mirror of node's did_binding_hash
+// MUST match `consensus/src/pipeline/virtual_processor/did_changes.rs`
+// ═══════════════════════════════════════════
+
+function putStrLE(out: number[], s: string): void {
+  const bytes = new TextEncoder().encode(s);
+  const len = bytes.length;
+  out.push(len & 0xff);
+  out.push((len >>> 8) & 0xff);
+  out.push((len >>> 16) & 0xff);
+  out.push((len >>> 24) & 0xff);
+  for (const b of bytes) {
+    out.push(b);
+  }
+}
+
+function putU64LE(out: number[], n: number): void {
+  const buf = new Uint8Array(8);
+  const view = new DataView(buf.buffer);
+  view.setBigUint64(0, BigInt(n), true);
+  for (const b of buf) {
+    out.push(b);
+  }
+}
+
+export function didBindingHash(
+  did: string,
+  csmAddress: string,
+  publicKeyHex: string,
+  document: string,
+  version: number
+): Uint8Array {
+  const out: number[] = [];
+
+  putStrLE(out, did);
+  putStrLE(out, csmAddress);
+  putStrLE(out, publicKeyHex);
+  putStrLE(out, document);
+  putU64LE(out, version);
+
+  const domain = new TextEncoder().encode("SAHYADRI_DID_BIND_V1");
+  const combined = new Uint8Array(domain.length + out.length);
+  combined.set(domain, 0);
+  combined.set(out, domain.length);
+
+  return sha3(combined);
 }
