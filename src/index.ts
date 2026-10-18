@@ -24,3 +24,5 @@ export {
   FLASH_TX_DEFAULTS,
 } from './flash-tx';
 export type { FlashTxFields, BuildFlashTxParams } from './flash-tx';
+
+export { verifyBalance, isSmtProofValid, initVerifier } from './verify';

@@ -13,6 +13,7 @@
     }
   },
   "scripts": {
+    "prebuild": "node scripts/embed-wasm.mjs",
     "build": "tsup src/index.ts --format cjs,esm --dts && cp dist/index.d.mts dist/index.d.ts",
     "test": "npx tsx test-full.ts"
   },

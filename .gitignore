@@ -3,3 +3,4 @@ dist/
 test-*.ts
 *.log
 *.tsbuildinfo
+src/verify/wasm-b64.ts
