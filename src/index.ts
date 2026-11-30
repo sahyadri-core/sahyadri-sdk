@@ -1,4 +1,3 @@
-// @ts-nocheck
 export * from './types';
 export * from './sha3';
 export * from './address';
@@ -10,8 +9,6 @@ export * from './tx/transaction';
 export * from './wallet';
 export * from './mnemonic';
 
-export { keypair, keypairFromMnemonic, sign, verify } from './dilithium/index';
-export { buildDilithiumScript, computeAccountTxSighash, prefixMessageForNode } from './account-tx';
 export {
   buildFlashTransaction,
   buildFlashTransactionHex,
@@ -23,6 +20,16 @@ export {
   FLASH_EXPIRY_BUFFER,
   FLASH_TX_DEFAULTS,
 } from './flash-tx';
-export type { FlashTxFields, BuildFlashTxParams } from './flash-tx';
+export type { StarkFlashTxFields, BuildStarkFlashTxParams } from './flash-tx';
 
-export { verifyBalance, isSmtProofValid, initVerifier } from './verify';
+export {
+  deriveSignaturelessAddressHex,
+  proveSignaturelessAuth,
+  verifySignaturelessAuth,
+  verifyBalance,
+  isSmtProofValid,
+  initVerifier,
+  verifyChainProof,
+  isChainProofValid,
+  inspectChainProof,
+} from './verify';

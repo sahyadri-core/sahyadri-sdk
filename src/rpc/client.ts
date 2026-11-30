@@ -40,8 +40,10 @@ export class RpcClient {
     return result?.balance || 0;
   }
 
-  async submitTransaction(tx: any): Promise<string> {
-    const result = await this.call('submitAccountTransaction', tx);
+  async submitTransaction(payloadHex: string): Promise<string> {
+    const result = await this.call('submitAccountTransaction', {
+      payload_hex: payloadHex,
+    });
     return result?.transactionId || '';
   }
 }

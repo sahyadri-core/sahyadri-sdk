@@ -1,7 +1,7 @@
 {
-  "name": "@sahyadrinet/web3.js",
-  "version": "0.3.0",
-  "description": "Sahyadri L1 Blockchain SDK - Post-Quantum Secure Web3 Library",
+  "name": "@sahyadri-core/sdk",
+  "version": "1.0.0",
+  "description": "Sahyadri L1 & Web5 SDK - 100% Signatureless STARK Cryptography",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -20,20 +20,20 @@
   "keywords": [
     "sahyadri",
     "blockchain",
-    "web3",
-    "post-quantum",
-    "dilithium",
-    "ml-dsa",
-    "crypto"
+    "web5",
+    "stark",
+    "plonky3",
+    "signatureless",
+    "zk",
+    "did"
   ],
   "author": "Sahyadri Network",
   "license": "MIT",
   "dependencies": {
     "@noble/hashes": "2.4.0",
-    "@noble/post-quantum": "0.7.1",
     "@scure/base": "^1.2.6",
     "bip39": "^3.1.0",
-    "ws": "^8.21.3"
+    "ws": "^8.22.1"
   },
   "devDependencies": {
     "tsup": "^8.3.5",
@@ -42,9 +42,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/sahyadrinet/sahyadri-sdk.git"
+    "url": "https://github.com/sahyadri-core/sahyadri-sdk.git"
   },
   "publishConfig": {
     "access": "public"
-  }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ]
 }

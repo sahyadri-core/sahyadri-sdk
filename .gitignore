@@ -4,3 +4,7 @@ test-*.ts
 *.log
 *.tsbuildinfo
 src/verify/wasm-b64.ts
+tests/local/
+.env
+*.key
+*.mnemonic

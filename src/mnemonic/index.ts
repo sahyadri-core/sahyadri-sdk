@@ -1,96 +1,69 @@
 /**
- * Sahyadri Mnemonic / Seed Phrase Module
- * BIP-39 Compatible for wallet backup & recovery
- * Uses Node.js built-in crypto (no external dependencies)
+ * Sahyadri BIP-39 Mnemonic & 64-Byte (512-Bit) Signatureless Secret Key Derivation.
+ * Works natively in both Web Browsers (WebCrypto) and Node.js without external bundlers.
  */
 
+import { sha256 } from '@noble/hashes/sha2.js';
+import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { wordlist } from './wordlist.js';
-import * as crypto from 'node:crypto';
+import { bytesToHex } from '../address';
 
 const BIP39_WORDLIST: readonly string[] = wordlist;
 
-/**
- * Generate a BIP-39 compatible mnemonic seed phrase
- * @param strength - Entropy in bits (128 = 12 words, 256 = 24 words)
- * @returns Space-separated mnemonic string
- */
+function getRandomBytes(length: number): Uint8Array {
+  const buf = new Uint8Array(length);
+  if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.getRandomValues) {
+    globalThis.crypto.getRandomValues(buf);
+    return buf;
+  }
+  throw new Error('Secure WebCrypto RNG unavailable');
+}
+
+/** Generate a BIP-39 mnemonic seed phrase (12 words = 128-bit, 24 words = 256-bit). */
 export function generateMnemonic(strength: 128 | 160 | 192 | 224 | 256 = 128): string {
   const allowedStrengths = [128, 160, 192, 224, 256];
   if (!allowedStrengths.includes(strength)) {
     throw new Error(`Invalid entropy strength. Must be one of: ${allowedStrengths.join(', ')}`);
   }
-
-  // Generate random entropy
-  const entropy = crypto.randomBytes(strength / 8);
-  
+  const entropy = getRandomBytes(strength / 8);
   return entropyToMnemonic(entropy);
 }
 
-/**
- * Convert entropy bytes to mnemonic phrase
- */
-function entropyToMnemonic(entropy: Buffer): string {
+function entropyToMnemonic(entropy: Uint8Array): string {
   const entropyBits = bytesToBinary(entropy);
-  
-  // Calculate checksum length (entropy length / 32)
   const checksumBits = entropy.length / 4;
-  
-  // Add checksum
-  const hash = crypto.createHash('sha256').update(entropy).digest();
+  const hash = sha256(entropy);
   const hashBits = bytesToBinary(hash);
-  
   const fullEntropyBits = entropyBits + hashBits.slice(0, checksumBits);
-  
-  // Split into 11-bit chunks and map to words
+
   const chunks: string[] = [];
   for (let i = 0; i < fullEntropyBits.length; i += 11) {
     const index = parseInt(fullEntropyBits.slice(i, i + 11), 2);
     chunks.push(BIP39_WORDLIST[index]);
   }
-  
   return chunks.join(' ');
 }
 
-/**
- * Validate a BIP-39 mnemonic phrase
- * @param mnemonic - Space-separated mnemonic string
- * @returns true if valid BIP-39 mnemonic
- */
+/** Validate a BIP-39 mnemonic phrase. */
 export function validateMnemonic(mnemonic: string): boolean {
   try {
     const words = normalizeMnemonic(mnemonic).split(' ');
-    
-    // Check word count (must be 12, 15, 18, 21, or 24)
-    if (![12, 15, 18, 21, 24].includes(words.length)) {
-      return false;
-    }
-    
-    // All words must be in wordlist
-    for (const word of words) {
-      if (!BIP39_WORDLIST.includes(word)) {
-        return false;
-      }
-    }
-    
-    // Reconstruct entropy from words
+    if (![12, 15, 18, 21, 24].includes(words.length)) return false;
+
     let bits = '';
     for (const word of words) {
       const index = BIP39_WORDLIST.indexOf(word);
       if (index === -1) return false;
       bits += index.toString(2).padStart(11, '0');
     }
-    
-    // Split into entropy + checksum
+
     const divider = bits.length / 33;
     const entropyBits = bits.slice(0, divider * 32);
     const checksumBits = bits.slice(divider * 32);
-    
-    // Verify checksum
+
     const entropyBytes = binaryToBytes(entropyBits);
-    const hash = crypto.createHash('sha256').update(entropyBytes).digest();
+    const hash = sha256(entropyBytes);
     const hashBits = bytesToBinary(hash);
-    
-    // Compare first checksumLength bits
     return hashBits.slice(0, checksumBits.length) === checksumBits;
   } catch {
     return false;
@@ -98,69 +71,34 @@ export function validateMnemonic(mnemonic: string): boolean {
 }
 
 /**
- * Convert mnemonic to binary seed using PBKDF2
- * @param mnemonic - BIP-39 mnemonic phrase
- * @param password - Optional passphrase (default: empty string)
- * @returns 64-byte seed
+ * Derive a 64-byte (512-bit) signatureless secret key `sk` directly from a BIP-39 mnemonic
+ * using PBKDF2-HMAC-SHA256 (2048 iterations).
  */
-export function mnemonicToSeed(
-  mnemonic: string, 
-  password: string = ''
-): Buffer {
+export function mnemonicToSecretKey64(mnemonic: string, password: string = ''): Uint8Array {
   const normalizedMnemonic = normalizeMnemonic(mnemonic);
-  const salt = normalizeString('mnemonic' + password);
-  
-  return crypto.pbkdf2Sync(
-    normalizedMnemonic,
-    salt,
-    2048,   // iterations
-    64,     // key length (bytes)
-    'sha256'
-  );
+  const salt = ('mnemonic' + password).normalize('NFKD');
+  return pbkdf2(sha256, normalizedMnemonic, salt, { c: 2048, dkLen: 64 });
 }
 
-/**
- * Synchronous version (same as above - pbkdf2Sync is already sync)
- */
-export function mnemonicToSeedSync(
-  mnemonic: string,
-  password: string = ''
-): Buffer {
-  return mnemonicToSeed(mnemonic, password);
+export function mnemonicToSecretKeyHex(mnemonic: string, password: string = ''): string {
+  return bytesToHex(mnemonicToSecretKey64(mnemonic, password));
 }
 
-/**
- * Normalize mnemonic (handle extra spaces, newlines, etc.)
- */
+export const mnemonicToSeed = mnemonicToSecretKey64;
+export const mnemonicToSeedSync = mnemonicToSecretKey64;
+
 function normalizeMnemonic(mnemonic: string): string {
-  return mnemonic
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .normalize('NFKD');
+  return mnemonic.trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFKD');
 }
 
-/**
- * Normalize string for PBKDF2
- */
-function normalizeString(str: string): string {
-  return str.normalize('NFKD');
-}
-
-/**
- * Convert byte array to binary string
- */
-function bytesToBinary(bytes: Buffer | Uint8Array): string {
-  return [...bytes]
-    .map(b => b.toString(2).padStart(8, '0'))
+function bytesToBinary(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(2).padStart(8, '0'))
     .join('');
 }
 
-/**
- * Convert binary string to byte array
- */
-function binaryToBytes(binary: string): Buffer {
-  const bytes = Buffer.alloc(binary.length / 8);
+function binaryToBytes(binary: string): Uint8Array {
+  const bytes = new Uint8Array(binary.length / 8);
   for (let i = 0; i < bytes.length; i++) {
     bytes[i] = parseInt(binary.slice(i * 8, i * 8 + 8), 2);
   }

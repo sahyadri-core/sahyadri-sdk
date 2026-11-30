@@ -1,17 +1,18 @@
-// @ts-nocheck
-import { keypair, sign } from '../dilithium/index';
-import { pubkeyToAddress } from '../address';
+import { bytesToHex, secretKeyToAddress } from '../address';
+import { buildFlashTransactionHex } from '../flash-tx';
+import { generateMnemonic, mnemonicToSecretKey64 } from '../mnemonic';
 import { RpcClient } from '../rpc/client';
 
 export class Wallet {
   private rpc: RpcClient;
-  public publicKey: Uint8Array = new Uint8Array(1952);
-  public secretKey: Uint8Array = new Uint8Array(4032);
+  public secretKey: Uint8Array = new Uint8Array(64);
+  public secretKeyHex: string = '';
   public address: string = '';
+  public rawAddressHex: string = '';
+  public mnemonic: string = '';
   public balance: number = 0;
-  public nonce: number = 0;
 
-  constructor(rpcUrl: string = 'ws://127.0.0.1:27110') {
+  constructor(rpcUrl: string = 'ws://127.0.0.1:27112') {
     this.rpc = new RpcClient(rpcUrl);
   }
 
@@ -19,11 +20,32 @@ export class Wallet {
     await this.rpc.connect();
   }
 
-  create(): void {
-    const { publicKey, secretKey } = keypair();
-    this.publicKey = publicKey;
-    this.secretKey = secretKey;
-    this.address = pubkeyToAddress(publicKey);
+  async create(
+    strength: 128 | 256 = 128,
+    prefix: 'csm' | 'csmtest' = 'csm',
+  ): Promise<{ mnemonic: string; address: string; secretKeyHex: string }> {
+    this.mnemonic = generateMnemonic(strength);
+    this.secretKey = mnemonicToSecretKey64(this.mnemonic);
+    this.secretKeyHex = bytesToHex(this.secretKey);
+    const derived = await secretKeyToAddress(this.secretKey, prefix);
+    this.address = derived.address;
+    this.rawAddressHex = derived.rawAddressHex;
+    return {
+      mnemonic: this.mnemonic,
+      address: this.address,
+      secretKeyHex: this.secretKeyHex,
+    };
+  }
+
+  async importSecretKey(
+    secretKeyHex: string,
+    prefix: 'csm' | 'csmtest' = 'csm',
+  ): Promise<string> {
+    const derived = await secretKeyToAddress(secretKeyHex, prefix);
+    this.secretKeyHex = secretKeyHex.trim();
+    this.address = derived.address;
+    this.rawAddressHex = derived.rawAddressHex;
+    return this.address;
   }
 
   async getBalance(): Promise<number> {
@@ -31,25 +53,18 @@ export class Wallet {
     return this.balance;
   }
 
-  async send(to: string, amountKana: number): Promise<string> {
-    const payload = Buffer.from(this.publicKey).toString('hex');
-    const txData = `${this.address}:${to}:${amountKana}:${this.nonce}`;
-    // Using new sign() from @noble/post-quantum
-    const signature = sign(this.secretKey, new TextEncoder().encode(txData));
-    const sigHex = Buffer.from(signature).toString('hex');
-
-    const tx = {
-      sender: this.address,
-      receiver: to,
+  async sendFlash(toAddress: string, amountKana: bigint, feeKana: bigint = 1000n): Promise<string> {
+    const daaRes = await this.rpc.call('getDaaScore', {});
+    const currentDaa = BigInt(daaRes?.daa_score ?? 0);
+    const flashHex = await buildFlashTransactionHex({
+      secretKey: this.secretKeyHex,
+      senderAddress: this.address,
+      recipientAddress: toAddress,
       amount: amountKana,
-      fee: 1000,
-      nonce: this.nonce,
-      payload,
-      signature: sigHex
-    };
-
-    const txId = await this.rpc.submitTransaction(tx);
-    this.nonce++;
-    return txId;
+      fee: feeKana,
+      currentDaaScore: currentDaa,
+    });
+    const res = await this.rpc.call('submitFlashTransaction', { flash_hex: flashHex });
+    return res?.transaction_id || '';
   }
 }

@@ -10,6 +10,13 @@ const root = join(__dirname, '..');
 const wasmPath = join(root, 'src/verify/wasm/sahyadri_wasm_bg.wasm');
 const outPath = join(root, 'src/verify/wasm-b64.ts');
 
+const gluePath = join(root, 'src/verify/wasm/sahyadri_wasm.js');
+let glue = readFileSync(gluePath, 'utf8');
+if (glue.includes("new URL('sahyadri_wasm_bg.wasm', import.meta.url)")) {
+  glue = glue.replace("new URL('sahyadri_wasm_bg.wasm', import.meta.url)", "undefined");
+  writeFileSync(gluePath, glue);
+}
+
 const buf = readFileSync(wasmPath);
 const b64 = buf.toString('base64');
 
