@@ -69,7 +69,9 @@ function conv5to8(payload: number[]): number[] {
 
 export function hexToBytes(hex: string): Uint8Array {
   const clean = hex.trim();
-  if (clean.length % 2 !== 0) throw new Error('Invalid hex length');
+  if (clean.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(clean)) {
+    throw new Error('Invalid hexadecimal input');
+  }
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < clean.length; i += 2) {
     out[i / 2] = parseInt(clean.slice(i, i + 2), 16);
@@ -118,8 +120,8 @@ export async function secretKeyToAddress(
   prefix: 'csm' | 'csmtest' | 'csmsim' | 'csmdev' = 'csm',
 ): Promise<{ address: string; rawAddressHex: string }> {
   const skHex = typeof secretKey64 === 'string' ? secretKey64.trim() : bytesToHex(secretKey64);
-  if (skHex.length !== 128) {
-    throw new Error('Secret key must be exactly 64 bytes (128 hex characters)');
+  if (!/^[0-9a-fA-F]{128}$/.test(skHex)) {
+    throw new Error('Secret key must be exactly 64 bytes (128 hexadecimal characters)');
   }
   const rawAddressHex = await deriveSignaturelessAddressHex(skHex);
   const address = rawAddressToBech32m(rawAddressHex, prefix);

@@ -1,6 +1,6 @@
 {
   "name": "@sahyadri-core/sdk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Sahyadri L1 & Web5 SDK - 100% Signatureless STARK Cryptography",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -15,7 +15,7 @@
   "scripts": {
     "prebuild": "node scripts/embed-wasm.mjs",
     "build": "tsup src/index.ts --format cjs,esm --dts && cp dist/index.d.mts dist/index.d.ts",
-    "test": "npx tsx test-full.ts"
+    "test": "node test-bip39-saqas.mjs && node test-shamir-backup.mjs"
   },
   "keywords": [
     "sahyadri",
@@ -30,9 +30,11 @@
   "author": "Sahyadri Network",
   "license": "MIT",
   "dependencies": {
+    "@noble/ciphers": "2.4.0",
     "@noble/hashes": "2.4.0",
     "@scure/base": "^1.2.6",
     "bip39": "^3.1.0",
+    "shamir-secret-sharing": "0.0.4",
     "ws": "^8.22.1"
   },
   "devDependencies": {
@@ -51,5 +53,8 @@
     "dist",
     "README.md",
     "LICENSE"
-  ]
+  ],
+  "overrides": {
+    "esbuild": "0.28.2"
+  }
 }
