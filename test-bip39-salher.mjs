@@ -6,8 +6,8 @@ import {
   mnemonicToEntropy,
   entropyToMnemonic,
   mnemonicToSeed64,
-  mnemonicToSecretKey64,
-  deriveSaqasSecretKey64,
+  mnemonicToSalherSecret32,
+  deriveSalherMasterSecret32,
   bytesToHex,
 } from './dist/index.mjs';
 
@@ -22,34 +22,29 @@ const expectedTrezorSeed =
 assert.equal(validateMnemonic(phrase12), true);
 assert.equal(bytesToHex(mnemonicToSeed64(phrase12, 'TREZOR')), expectedTrezorSeed);
 
-// BIP39 entropy <-> mnemonic must be reversible.
 const entropy12 = mnemonicToEntropy(phrase12);
 assert.equal(entropy12.length, 16);
 assert.equal(entropyToMnemonic(entropy12), phrase12);
 
-// User explicitly chooses either 12 or 24 words.
 const generated12 = generateMnemonic(128);
 const generated24 = generateMnemonic(256);
-
 assert.equal(generated12.split(' ').length, 12);
 assert.equal(generated24.split(' ').length, 24);
 assert.equal(mnemonicToEntropy(generated12).length, 16);
 assert.equal(mnemonicToEntropy(generated24).length, 32);
 
-// Same phrase/passphrase/account must always produce the same SAQAS key.
-const keyA = mnemonicToSecretKey64(phrase12, 'TREZOR', 0);
-const keyB = mnemonicToSecretKey64(phrase12, 'TREZOR', 0);
-assert.equal(keyA.length, 64);
+const keyA = mnemonicToSalherSecret32(phrase12, 'TREZOR', 0);
+const keyB = mnemonicToSalherSecret32(phrase12, 'TREZOR', 0);
+assert.equal(keyA.length, 32);
 assert.deepEqual(keyA, keyB);
 
-// Different account branches must not reuse the same SAQAS key.
 const masterSeed = mnemonicToSeed64(phrase12, 'TREZOR');
-const account0 = deriveSaqasSecretKey64(masterSeed, 0);
-const account1 = deriveSaqasSecretKey64(masterSeed, 1);
+const account0 = deriveSalherMasterSecret32(masterSeed, 0);
+const account1 = deriveSalherMasterSecret32(masterSeed, 1);
 assert.notDeepEqual(account0, account1);
 
 for (const bytes of [entropy12, keyA, keyB, masterSeed, account0, account1]) {
   bytes.fill(0);
 }
 
-console.log('BIP39 standard vector + SAQAS HKDF tests passed.');
+console.log('BIP39 standard vector + SALHER 32-byte HKDF tests passed.');

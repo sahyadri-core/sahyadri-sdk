@@ -10,22 +10,34 @@ export * from './wallet';
 export * from './mnemonic';
 
 export {
+  buildSalherTransaction,
+  buildSalherTransactionHex,
+  computeSalherTxId,
+  computeSalherSigningBytes,
+  addressPrefixForNetworkDomain,
+  SALHER_TX_VERSION,
+  SALHER_TX_MAGIC,
+  SALHER_TX_DEFAULTS,
   buildFlashTransaction,
   buildFlashTransactionHex,
-  computeFlashId,
-  computeFlashSighash,
-  randomFlashSalt,
   FLASH_VERSION,
   FLASH_MAGIC,
   FLASH_EXPIRY_BUFFER,
   FLASH_TX_DEFAULTS,
 } from './flash-tx';
-export type { StarkFlashTxFields, BuildStarkFlashTxParams } from './flash-tx';
+export type {
+  SalherTxFields,
+  BuildSalherTxParams,
+  StarkFlashTxFields,
+  BuildStarkFlashTxParams,
+  SahyadriAddressPrefix,
+} from './flash-tx';
 
 export {
+  deriveSalherAddressHex,
   deriveSignaturelessAddressHex,
-  proveSignaturelessAuth,
-  verifySignaturelessAuth,
+  authorizeSalher,
+  verifySalher,
   verifyBalance,
   isSmtProofValid,
   initVerifier,
@@ -33,3 +45,4 @@ export {
   isChainProofValid,
   inspectChainProof,
 } from './verify';
+export type { AuthorizeSalherParams, VerifySalherParams } from './verify';

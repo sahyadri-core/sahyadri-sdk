@@ -1,15 +1,18 @@
 /**
- * Sahyadri BIP-39 Mnemonic & 64-Byte (512-Bit) Signatureless Secret Key Derivation.
+ * Sahyadri BIP-39 Mnemonic & 32-Byte (256-Bit) SALHER Master Secret Derivation.
  * Works natively in both Web Browsers (WebCrypto) and Node.js without external bundlers.
+ * Mirrors `wallet/core/src/shamir_backup.rs::derive_salher_secret_from_mnemonic` byte-for-byte.
  */
 
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { wordlist } from './wordlist.js';
-import { bytesToHex } from '../address';
 
 const BIP39_WORDLIST: readonly string[] = wordlist;
+
+const SALHER_HKDF_SALT = 'SAHYADRI/SALHER/HKDF-SHA512';
+const SALHER_HKDF_INFO = 'SAHYADRI/SALHER/MASTER-SECRET';
 
 function getRandomBytes(length: number): Uint8Array {
   const buf = new Uint8Array(length);
@@ -75,14 +78,7 @@ export function validateMnemonic(mnemonic: string): boolean {
 }
 
 /**
- * Derive a 64-byte (512-bit) signatureless secret key `sk` directly from a BIP-39 mnemonic
- * using PBKDF2-HMAC-SHA256 (2048 iterations).
- */
-/**
- * Standard BIP39 seed:
- * PBKDF2-HMAC-SHA512, 2048 iterations, 64-byte output.
- *
- * This is the chain-neutral master seed. It is not a CSM private key.
+ * Standard BIP39 seed: PBKDF2-HMAC-SHA512, 2048 iterations, 64-byte output.
  */
 export function mnemonicToSeed64(
   mnemonic: string,
@@ -108,14 +104,10 @@ export function mnemonicToSeed64(
 }
 
 /**
- * SAQAS v1 account-key derivation.
- *
- * This deliberately does NOT use BIP32, secp256k1 or an elliptic-curve
- * child key. The BIP39 seed is domain-separated using HKDF-SHA512.
- *
- * Freeze this exact label/encoding before mainnet and publish test vectors.
+ * SALHER master-secret derivation (32 bytes / 256 bits).
+ * Uses domain-separated HKDF-SHA512 matching Rust `derive_salher_secret_from_mnemonic`.
  */
-export function deriveSaqasSecretKey64(
+export function deriveSalherMasterSecret32(
   bip39Seed: Uint8Array,
   accountIndex: number = 0,
 ): Uint8Array {
@@ -128,27 +120,25 @@ export function deriveSaqasSecretKey64(
     accountIndex < 0 ||
     accountIndex > 0xffffffff
   ) {
-    throw new Error('SAQAS account index must be a u32');
+    throw new Error('SALHER account index must be a u32');
   }
 
   const encoder = new TextEncoder();
-  const salt = encoder.encode('SAHYADRI/SAQAS/HKDF-SHA512/V1');
-  const label = encoder.encode('SAHYADRI/SAQAS/ACCOUNT-KEY/V1');
+  const salt = encoder.encode(SALHER_HKDF_SALT);
+  const label = encoder.encode(SALHER_HKDF_INFO);
 
   const info = new Uint8Array(label.length + 4);
   info.set(label);
-
-  // Account index is encoded as unsigned 32-bit big-endian.
   new DataView(info.buffer).setUint32(label.length, accountIndex, false);
 
-  return hkdf(sha512, bip39Seed, salt, info, 64);
+  return hkdf(sha512, bip39Seed, salt, info, 32);
 }
 
 /**
- * Derive the 64-byte SAQAS secret from a standard BIP39 mnemonic.
+ * Derive the 32-byte SALHER master secret from a standard BIP39 mnemonic.
  * The optional passphrase is the BIP39 passphrase, not a Shamir password.
  */
-export function mnemonicToSecretKey64(
+export function mnemonicToSalherSecret32(
   mnemonic: string,
   passphrase: string = '',
   accountIndex: number = 0,
@@ -156,7 +146,7 @@ export function mnemonicToSecretKey64(
   const seed = mnemonicToSeed64(mnemonic, passphrase);
 
   try {
-    return deriveSaqasSecretKey64(seed, accountIndex);
+    return deriveSalherMasterSecret32(seed, accountIndex);
   } finally {
     seed.fill(0);
   }
@@ -164,7 +154,6 @@ export function mnemonicToSecretKey64(
 
 /**
  * Recover the original BIP39 entropy from a valid 12/15/18/21/24-word phrase.
- * The returned bytes are the exact entropy from which the phrase was formed.
  */
 export function mnemonicToEntropy(mnemonic: string): Uint8Array {
   const normalized = normalizeMnemonic(mnemonic);
@@ -191,7 +180,6 @@ export function mnemonicToEntropy(mnemonic: string): Uint8Array {
   return binaryToBytes(bits.slice(0, entropyBitLength));
 }
 
-// These names now have their standard BIP39 meaning.
 export const mnemonicToSeed = mnemonicToSeed64;
 export const mnemonicToSeedSync = mnemonicToSeed64;
 

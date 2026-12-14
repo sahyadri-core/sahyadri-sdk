@@ -1,5 +1,4 @@
-// Trustless Plonky3 STARK proving & verification in JS/Browser via WASM.
-//
+// Trustless SALHER authorization, SMT balance proofs, and chain proof verification via WASM.
 // Runs entirely client-side with zero RPC trust.
 
 import { decodeWasmBase64 } from "./wasm-b64";
@@ -14,16 +13,23 @@ type WasmModule = {
     chain_depth: number;
     chain_commitment_hex: string;
   };
-  derive_signatureless_address_wasm: (skHex: string) => string;
-  prove_signatureless_auth_wasm: (
-    skHex: string,
+  salher_derive_address_wasm: (masterSecretHex: string) => string;
+  salher_authorize_wasm: (
+    masterSecretHex: string,
     senderAddrHex: string,
-    txHashHex: string,
+    signingBytesHex: string,
+    stateIndex: bigint,
+    networkDomain: string,
+    actionDomain: string,
   ) => string;
-  verify_signatureless_auth_wasm: (
+  salher_verify_wasm: (
     senderAddrHex: string,
-    txHashHex: string,
+    signingBytesHex: string,
     proofHex: string,
+    stateIndex: bigint,
+    onchainCommHex: string | null | undefined,
+    networkDomain: string,
+    actionDomain: string,
   ) => boolean;
 };
 
@@ -40,43 +46,72 @@ async function loadWasm(): Promise<WasmModule> {
   return wasmPromise;
 }
 
-/** Warm up the WASM STARK prover/verifier module. */
+/** Warm up the WASM SALHER & verifier module. */
 export async function initVerifier(): Promise<void> {
   await loadWasm();
 }
 
 /**
- * Derive the 32-byte signatureless Sahyadri account address (64-char hex)
- * from a 64-byte (512-bit) secret key (128-char hex) using Poseidon2 over Goldilocks.
+ * Derive the 32-byte SALHER account address (64-char hex)
+ * from a 32-byte master secret (64-char hex).
  */
-export async function deriveSignaturelessAddressHex(skHex: string): Promise<string> {
+export async function deriveSalherAddressHex(masterSecretHex: string): Promise<string> {
   const wasm = await loadWasm();
-  return wasm.derive_signatureless_address_wasm(skHex);
+  return wasm.salher_derive_address_wasm(masterSecretHex);
+}
+
+/** Alias for deriveSalherAddressHex. */
+export const deriveSignaturelessAddressHex = deriveSalherAddressHex;
+
+export interface AuthorizeSalherParams {
+  masterSecretHex: string;
+  senderAddrHex: string;
+  signingBytesHex: string;
+  stateIndex: bigint;
+  networkDomain: string;
+  actionDomain?: "payment" | "did";
 }
 
 /**
- * Generate a serialized Plonky3 SignaturelessAuthProof (hex) authorizing `txHashHex`
- * for `senderAddrHex` using the 64-byte secret key `skHex`.
+ * Generate a canonical SALHER authorization payload (hex) for arbitrary signing bytes
+ * at any ratchet `stateIndex` and `networkDomain`.
  */
-export async function proveSignaturelessAuth(
-  skHex: string,
-  senderAddrHex: string,
-  txHashHex: string,
-): Promise<string> {
+export async function authorizeSalher(params: AuthorizeSalherParams): Promise<string> {
   const wasm = await loadWasm();
-  return wasm.prove_signatureless_auth_wasm(skHex, senderAddrHex, txHashHex);
+  return wasm.salher_authorize_wasm(
+    params.masterSecretHex,
+    params.senderAddrHex,
+    params.signingBytesHex,
+    BigInt(params.stateIndex),
+    params.networkDomain,
+    params.actionDomain ?? "payment",
+  );
+}
+
+export interface VerifySalherParams {
+  senderAddrHex: string;
+  signingBytesHex: string;
+  proofHex: string;
+  stateIndex: bigint;
+  onchainCommHex?: string | null;
+  networkDomain: string;
+  actionDomain?: "payment" | "did";
 }
 
 /**
- * Verify a serialized Plonky3 SignaturelessAuthProof (hex) against `senderAddrHex` and `txHashHex`.
+ * Verify a canonical SALHER authorization payload (hex) against on-chain `(stateIndex, onchainCommHex)`.
  */
-export async function verifySignaturelessAuth(
-  senderAddrHex: string,
-  txHashHex: string,
-  proofHex: string,
-): Promise<boolean> {
+export async function verifySalher(params: VerifySalherParams): Promise<boolean> {
   const wasm = await loadWasm();
-  return wasm.verify_signatureless_auth_wasm(senderAddrHex, txHashHex, proofHex);
+  return wasm.salher_verify_wasm(
+    params.senderAddrHex,
+    params.signingBytesHex,
+    params.proofHex,
+    BigInt(params.stateIndex),
+    params.onchainCommHex ?? null,
+    params.networkDomain,
+    params.actionDomain ?? "payment",
+  );
 }
 
 /**

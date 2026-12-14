@@ -1,31 +1,28 @@
 /**
- * Sahyadri Pure Signatureless Flash Transaction (`FLASH_STARK`) builder.
+ * Sahyadri Post-Quantum SALHER Transaction (`SALHER_TX`) builder.
  *
- * Matches `consensus/core/src/tx.rs` (`StarkFlashTransaction`) byte-for-byte:
- * - Zero public keys
- * - Zero Dilithium / asymmetric signatures
- * - Authorized by a client-generated Plonky3 STARK proof over the 64-byte secret key `sk`
+ * Matches `consensus/core/src/tx.rs` (`SalherTransaction`) byte-for-byte:
+ * - Zero public keys / zero Dilithium or ECDSA signatures
+ * - Stateful QROM ratchet (`state_index`: 0, 1, 2, ...)
+ * - Canonical 2200 B payload at state_index == 0; 2184 B payload at state_index >= 1
  */
 
 import { sha3_256 } from '@noble/hashes/sha3.js';
 import { bytesToHex, decodeSignaturelessAddress, hexToBytes } from './address';
-import { deriveSignaturelessAddressHex, proveSignaturelessAuth } from './verify';
+import { authorizeSalher, deriveSalherAddressHex } from './verify';
 
-export const FLASH_VERSION = 1;
-export const FLASH_MAGIC: Uint8Array = new TextEncoder().encode('FLASH_STARK');
-const STARK_FLASH_ID_DOMAIN = 'SAHYADRI_SFT_STARK_ID_V1';
-const STARK_FLASH_CHALLENGE_DOMAIN = 'SAHYADRI_SFT_STARK_V1';
+export const SALHER_TX_VERSION = 1;
+export const SALHER_TX_MAGIC: Uint8Array = new TextEncoder().encode('SALHER_TX');
+const SALHER_ID_DOMAIN = 'SAHYADRI_SALHER_ID';
+
+export const FLASH_VERSION = SALHER_TX_VERSION;
+export const FLASH_MAGIC = SALHER_TX_MAGIC;
 
 export type SahyadriAddressPrefix = 'csm' | 'csmtest' | 'csmdev' | 'csmsim';
 
 /**
  * Validate the exact NetworkId::to_prefixed() domain used by consensus.
- *
- * Examples:
- *   sahyadri-mainnet
- *   sahyadri-testnet-21
- *   sahyadri-devnet
- *   sahyadri-simnet
+ * Examples: sahyadri-mainnet, sahyadri-testnet-21, sahyadri-devnet, sahyadri-simnet
  */
 function parseNetworkDomain(domain: string): {
   domain: string;
@@ -66,9 +63,7 @@ function parseNetworkDomain(domain: string): {
   };
 }
 
-/**
- * Return the address HRP that corresponds to a consensus NetworkId domain.
- */
+/** Return the address HRP that corresponds to a consensus NetworkId domain. */
 export function addressPrefixForNetworkDomain(domain: string): SahyadriAddressPrefix {
   return parseNetworkDomain(domain).addressPrefix;
 }
@@ -114,102 +109,82 @@ function concat(...arrays: Uint8Array[]): Uint8Array {
   return out;
 }
 
-/** Generate a cryptographically secure 16-byte random salt. */
-export function randomFlashSalt(): Uint8Array {
-  const salt = new Uint8Array(16);
-  if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.getRandomValues) {
-    globalThis.crypto.getRandomValues(salt);
-  } else {
-    throw new Error('Secure RNG unavailable — crypto.getRandomValues required');
-  }
-  return salt;
-}
-
-export interface StarkFlashTxFields {
+export interface SalherTxFields {
   version: number;
   senderAddr: Uint8Array;    // 32 bytes
   recipientAddr: Uint8Array; // 32 bytes
   amount: bigint;
   fee: bigint;
+  stateIndex: bigint;
   expiryDaaScore: bigint;
-  salt: Uint8Array;          // 16 bytes
 }
 
-/** Deterministic unique `flash_id` matching `StarkFlashTransaction::flash_id()`. */
-export function computeFlashId(fields: StarkFlashTxFields): Uint8Array {
+/** Deterministic unique `salher_id` matching `SalherTransaction::salher_id()`. */
+export function computeSalherTxId(fields: SalherTxFields): Uint8Array {
   return sha3_256(
     concat(
-      new TextEncoder().encode(STARK_FLASH_ID_DOMAIN),
+      new TextEncoder().encode(SALHER_ID_DOMAIN),
       u16LE(fields.version),
       fields.senderAddr,
       fields.recipientAddr,
       u64LE(fields.amount),
       u64LE(fields.fee),
+      u64LE(fields.stateIndex),
       u64LE(fields.expiryDaaScore),
-      fields.salt,
     ),
   );
 }
 
 /**
- * 32-byte STARK challenge hash matching
- * StarkFlashTransaction::tx_hash(network_domain.as_bytes()).
- *
- * The domain must be the exact NetworkId::to_prefixed() value used by
- * the node, such as "sahyadri-mainnet" or "sahyadri-testnet-21".
+ * Canonical signing body bytes matching `SalherTransaction::signing_bytes(network_domain.as_bytes())`.
  */
-export function computeFlashSighash(
-  fields: StarkFlashTxFields,
+export function computeSalherSigningBytes(
+  fields: SalherTxFields,
   networkDomain: string = 'sahyadri-mainnet',
 ): Uint8Array {
   const network = parseNetworkDomain(networkDomain);
 
-  return sha3_256(
-    concat(
-      new TextEncoder().encode(STARK_FLASH_CHALLENGE_DOMAIN),
-      new TextEncoder().encode(network.domain),
-      u16LE(fields.version),
-      fields.senderAddr,
-      fields.recipientAddr,
-      u64LE(fields.amount),
-      u64LE(fields.fee),
-      u64LE(fields.expiryDaaScore),
-      fields.salt,
-    ),
+  return concat(
+    new TextEncoder().encode(network.domain),
+    u16LE(fields.version),
+    fields.senderAddr,
+    fields.recipientAddr,
+    u64LE(fields.amount),
+    u64LE(fields.fee),
+    u64LE(fields.stateIndex),
+    u64LE(fields.expiryDaaScore),
   );
 }
 
-export interface BuildStarkFlashTxParams {
-  /** Sender's 64-byte (512-bit) secret key (Uint8Array of 64 bytes or 128-char hex) */
+export interface BuildSalherTxParams {
+  /** Sender's 32-byte (256-bit) SALHER master secret (Uint8Array of 32 bytes or 64-char hex) */
   secretKey: Uint8Array | string;
-  /** Sender's Bech32m signatureless address (`csm1s...` / `csmtest1s...`) */
+  /** Sender's Bech32m address (`csm1s...` / `csmtest1s...`) */
   senderAddress: string;
-  /** Recipient's Bech32m signatureless address (`csm1s...` / `csmtest1s...`) */
+  /** Recipient's Bech32m address (`csm1s...` / `csmtest1s...`) */
   recipientAddress: string;
   /** Amount in kana (1 CSM = 10^8 kana) */
   amount: bigint;
   /** Fee in kana (minimum 1000) */
   fee: bigint;
+  /** Monotonic on-chain SALHER ratchet index (0 for first spend, +1 per spend) */
+  stateIndex: bigint;
   /** Current DAA score from node RPC */
   currentDaaScore: bigint;
-  /**
-   * Exact NetworkId::to_prefixed() string from the node.
-   * Example: "sahyadri-mainnet" or "sahyadri-testnet-21".
-   */
+  /** Exact NetworkId::to_prefixed() string, e.g. "sahyadri-mainnet" or "sahyadri-devnet" */
   networkDomain: string;
 }
 
 /**
- * Build a pure signatureless `FLASH_STARK` transaction payload and prove ownership
- * of `senderAddress` via a Plonky3 STARK proof over the 64-byte secret key.
+ * Build a canonical `SALHER_TX` transaction payload and authorize it via WASM SALHER.
  */
-export async function buildFlashTransaction(params: BuildStarkFlashTxParams): Promise<Uint8Array> {
+export async function buildSalherTransaction(params: BuildSalherTxParams): Promise<Uint8Array> {
   const skHex = typeof params.secretKey === 'string'
     ? params.secretKey.trim()
     : bytesToHex(params.secretKey);
 
-  if (!/^[0-9a-fA-F]{128}$/.test(skHex)) {
-    throw new Error('secretKey must be exactly 64 bytes (128 hexadecimal characters)');
+  if (!/^[0-9a-fA-F]{64}$/.test(skHex)) {
+    throw new Error('SALHER master secret must be exactly 32 bytes (64 hexadecimal characters)');
   }
 
   const network = parseNetworkDomain(params.networkDomain);
@@ -228,76 +203,83 @@ export async function buildFlashTransaction(params: BuildStarkFlashTxParams): Pr
     );
   }
 
-  if (senderDecoded.prefix !== recipientDecoded.prefix) {
-    throw new Error('Sender and recipient addresses belong to different network types');
-  }
-
-  // Prevent a secret key from authorizing a transaction for a different sender.
-  const derivedSenderHex = await deriveSignaturelessAddressHex(skHex);
+  const derivedSenderHex = await deriveSalherAddressHex(skHex);
   if (derivedSenderHex.toLowerCase() !== senderDecoded.rawAddressHex.toLowerCase()) {
     throw new Error('secretKey does not derive the supplied senderAddress');
   }
 
   const amount = assertU64(params.amount, 'amount');
   const fee = assertU64(params.fee, 'fee');
+  const stateIndex = assertU64(params.stateIndex, 'stateIndex');
   const currentDaaScore = assertU64(params.currentDaaScore, 'currentDaaScore');
 
   if (amount === 0n) {
     throw new Error('amount must be greater than zero');
   }
 
-  if (fee < FLASH_TX_DEFAULTS.MIN_FEE_KANA) {
-    throw new Error(`fee must be at least ${FLASH_TX_DEFAULTS.MIN_FEE_KANA} kana`);
+  if (fee < SALHER_TX_DEFAULTS.MIN_FEE_KANA) {
+    throw new Error(`fee must be at least ${SALHER_TX_DEFAULTS.MIN_FEE_KANA} kana`);
   }
 
   const expiryDaaScore = currentDaaScore + FLASH_EXPIRY_BUFFER;
   assertU64(expiryDaaScore, 'expiryDaaScore');
 
-  const salt = randomFlashSalt();
-
-  const fields: StarkFlashTxFields = {
-    version: FLASH_VERSION,
+  const fields: SalherTxFields = {
+    version: SALHER_TX_VERSION,
     senderAddr: senderDecoded.rawAddress,
     recipientAddr: recipientDecoded.rawAddress,
     amount,
     fee,
+    stateIndex,
     expiryDaaScore,
-    salt,
   };
 
-  const txHashBytes = computeFlashSighash(fields, network.domain);
-  const txHashHex = bytesToHex(txHashBytes);
+  const signingBytes = computeSalherSigningBytes(fields, network.domain);
+  const authHex = await authorizeSalher({
+    masterSecretHex: skHex,
+    senderAddrHex: senderDecoded.rawAddressHex,
+    signingBytesHex: bytesToHex(signingBytes),
+    stateIndex,
+    networkDomain: network.domain,
+    actionDomain: 'payment',
+  });
 
-  // The WASM prover returns the canonical consensus proof envelope.
-  const proofHex = await proveSignaturelessAuth(skHex, senderDecoded.rawAddressHex, txHashHex);
-  const authProof = hexToBytes(proofHex);
-
-  const maxProofEnvelopeBytes = 4 * 1024 * 1024 + 64;
-  if (authProof.length === 0 || authProof.length > maxProofEnvelopeBytes) {
-    throw new Error(`Invalid SAQAS proof envelope size: ${authProof.length} bytes`);
+  const authPayload = hexToBytes(authHex);
+  const expectedPayloadLen = stateIndex === 0n ? 2200 : 2184;
+  if (authPayload.length !== expectedPayloadLen) {
+    throw new Error(
+      `Invalid SALHER payload size: expected ${expectedPayloadLen} bytes for state_index=${stateIndex}, got ${authPayload.length}`,
+    );
   }
 
   return concat(
-    FLASH_MAGIC,
+    SALHER_TX_MAGIC,
     u16LE(fields.version),
     fields.senderAddr,
     fields.recipientAddr,
     u64LE(fields.amount),
     u64LE(fields.fee),
+    u64LE(fields.stateIndex),
     u64LE(fields.expiryDaaScore),
-    fields.salt,
-    u32LE(authProof.length),
-    authProof,
+    u32LE(authPayload.length),
+    authPayload,
   );
 }
 
-/** Build and hex-encode a `FLASH_STARK` transaction payload for `submitFlashTransaction`. */
-export async function buildFlashTransactionHex(params: BuildStarkFlashTxParams): Promise<string> {
-  const bytes = await buildFlashTransaction(params);
+/** Build and hex-encode a `SALHER_TX` transaction payload for `submitFlashTransaction`. */
+export async function buildSalherTransactionHex(params: BuildSalherTxParams): Promise<string> {
+  const bytes = await buildSalherTransaction(params);
   return bytesToHex(bytes);
 }
 
-export const FLASH_TX_DEFAULTS = {
+export const SALHER_TX_DEFAULTS = {
   MIN_FEE_KANA: 1000n,
   getExpiryFor: (current: bigint) => current + FLASH_EXPIRY_BUFFER,
 };
+
+// Backwards-compatible aliases
+export const buildFlashTransaction = buildSalherTransaction;
+export const buildFlashTransactionHex = buildSalherTransactionHex;
+export const FLASH_TX_DEFAULTS = SALHER_TX_DEFAULTS;
+export type StarkFlashTxFields = SalherTxFields;
+export type BuildStarkFlashTxParams = BuildSalherTxParams;

@@ -1,15 +1,15 @@
 /**
- * Sahyadri Pure Signatureless Web5 DID (`DID_STARK`) implementation.
+ * Sahyadri Pure Signatureless Web5 DID (`DID_SALHER`) implementation.
  *
  * - DID Format: `did:sahyadri:<csm_address>` where `<csm_address>` is a Bech32m
- *   `csm1s...` / `csmtest1s...` address derived from the 64-byte secret key.
+ *   `csm1s...` / `csmtest1s...` address derived from the 32-byte SALHER master secret.
  * - Zero public keys stored on-chain; zero Dilithium/asymmetric signatures.
- * - Authorized via Plonky3 STARK proofs over `didStarkChallengeHash`.
+ * - Authorized via SALHER authorization payloads over `didStarkChallengeHash`.
  */
 
 import { bytesToHex, decodeSignaturelessAddress, isValidAddress } from '../address';
 import { sha3 } from '../sha3';
-import { deriveSignaturelessAddressHex, proveSignaturelessAuth } from '../verify';
+import { authorizeSalher, deriveSalherAddressHex } from '../verify';
 
 export interface CrestService {
   id: string;
@@ -94,7 +94,7 @@ export class CrestBuilder {
       active: true,
       created_at: new Date().toISOString(),
       services: [],
-      authentication: [{ id: '#zk-auth-1', type: 'Plonky3StarkPreimage2026' }],
+      authentication: [{ id: '#zk-auth-1', type: 'SalherQromRatchet2026' }],
     };
   }
 
@@ -154,7 +154,7 @@ export function didStarkChallengeHash(
   putU64LE(out, version);
   putU64LE(out, timestamp);
 
-  const domain = new TextEncoder().encode('SAHYADRI_DID_STARK_CHALLENGE_V1');
+  const domain = new TextEncoder().encode('SAHYADRI_DID_SALHER_CHALLENGE_V1');
   const combined = new Uint8Array(domain.length + out.length);
   combined.set(domain, 0);
   combined.set(out, domain.length);
@@ -162,10 +162,10 @@ export function didStarkChallengeHash(
 }
 
 /**
- * Generate a serialized Plonky3 STARK proof (hex) authorizing a signatureless DID operation
+ * Generate a serialized SALHER authorization payload (hex) authorizing a signatureless DID operation
  * (`did:create`, `did:update`, or `did:deactivate`).
  */
-export async function proveDidStarkOperation(params: {
+export async function proveDidSalherOperation(params: {
   secretKey: Uint8Array | string;
   csmAddress: string;
   opTag: 'did:create' | 'did:update' | 'did:deactivate';
@@ -175,8 +175,8 @@ export async function proveDidStarkOperation(params: {
   timestamp: number;
 }): Promise<{ proofHex: string; challengeHex: string }> {
   const skHex = typeof params.secretKey === 'string' ? params.secretKey.trim() : bytesToHex(params.secretKey);
-  if (!/^[0-9a-fA-F]{128}$/.test(skHex)) {
-    throw new Error('secretKey must be exactly 64 bytes (128 hexadecimal characters)');
+  if (!/^[0-9a-fA-F]{64}$/.test(skHex)) {
+    throw new Error('SALHER master secret must be exactly 32 bytes (64 hexadecimal characters)');
   }
 
   if (!Number.isSafeInteger(params.version) || params.version < 1) {
@@ -187,7 +187,7 @@ export async function proveDidStarkOperation(params: {
   }
 
   const decoded = decodeSignaturelessAddress(params.csmAddress);
-  const derivedAddress = await deriveSignaturelessAddressHex(skHex);
+  const derivedAddress = await deriveSalherAddressHex(skHex);
   if (derivedAddress.toLowerCase() !== decoded.rawAddressHex.toLowerCase()) {
     throw new Error('DID secretKey does not derive the supplied csmAddress');
   }
@@ -200,9 +200,19 @@ export async function proveDidStarkOperation(params: {
     params.timestamp,
   );
   const challengeHex = bytesToHex(challengeBytes);
-  const proofHex = await proveSignaturelessAuth(skHex, decoded.rawAddressHex, challengeHex);
+  const stateIndex = BigInt(params.version - 1);
+  const proofHex = await authorizeSalher({
+    masterSecretHex: skHex,
+    senderAddrHex: decoded.rawAddressHex,
+    signingBytesHex: challengeHex,
+    stateIndex,
+    networkDomain: decoded.prefix,
+    actionDomain: 'did',
+  });
   return { proofHex, challengeHex };
 }
+
+export const proveDidStarkOperation = proveDidSalherOperation;
 
 export function resolveDidLocally(
   did: string,
@@ -240,7 +250,7 @@ export function createLinkedDomainsService(origin: string, id: string = '#domain
 
 
 // ============================================================
-// DID_STARK RPC client
+// DID_SALHER RPC client
 // ============================================================
 
 const MAX_DID_DOCUMENT_BYTES = 16 * 1024;
@@ -324,11 +334,11 @@ function safeVersion(value: unknown): number {
 }
 
 /**
- * SDK client for pure signatureless DID_STARK operations.
+ * SDK client for pure signatureless DID_SALHER operations.
  *
  * RPC wire compatibility:
  * - public_key_hex/current_public_key_hex are always empty.
- * - signature carries the canonical SAQAS proof envelope as hexadecimal.
+ * - signature carries the canonical SALHER authorization payload as hexadecimal.
  * - no ECDSA, Dilithium, ML-DSA, or other conventional signature is created.
  */
 export class DidClient {
@@ -347,7 +357,7 @@ export class DidClient {
       : bytesToHex(secretKey);
 
     if (!/^[0-9a-f]{128}$/.test(this.secretKey)) {
-      throw new Error('DID client requires an exact 64-byte secret key');
+      throw new Error('DID client requires an exact 32-byte SALHER master secret');
     }
 
     if (!isValidAddress(csmAddress)) {
@@ -423,7 +433,7 @@ export class DidClient {
 
     return {
       did,
-      transactionId: submittedTransactionId(response, 'DID_STARK create'),
+      transactionId: submittedTransactionId(response, 'DID_SALHER create'),
     };
   }
 
@@ -476,7 +486,7 @@ export class DidClient {
       timestamp,
     });
 
-    return submittedTransactionId(response, 'DID_STARK update');
+    return submittedTransactionId(response, 'DID_SALHER update');
   }
 
   /**
@@ -521,7 +531,7 @@ export class DidClient {
       timestamp,
     });
 
-    return submittedTransactionId(response, 'DID_STARK deactivate');
+    return submittedTransactionId(response, 'DID_SALHER deactivate');
   }
 
   /**

@@ -1,13 +1,13 @@
 import { bytesToHex, hexToBytes, secretKeyToAddress } from '../address';
 import {
   addressPrefixForNetworkDomain,
-  buildFlashTransactionHex,
+  buildSalherTransactionHex,
   type SahyadriAddressPrefix,
 } from '../flash-tx';
 import { DidClient } from '../did';
 import {
   generateMnemonic,
-  mnemonicToSecretKey64,
+  mnemonicToSalherSecret32,
   mnemonicToEntropy,
   entropyToMnemonic,
 } from '../mnemonic';
@@ -20,7 +20,7 @@ import {
 export class Wallet {
   private rpc: RpcClient;
   private bip39Passphrase: string = '';
-  public secretKey: Uint8Array = new Uint8Array(64);
+  public secretKey: Uint8Array = new Uint8Array(32);
   public secretKeyHex: string = '';
   public address: string = '';
   public rawAddressHex: string = '';
@@ -67,7 +67,7 @@ export class Wallet {
     }
     this.bip39Passphrase = bip39Passphrase;
     this.mnemonic = generateMnemonic(strength);
-    this.secretKey = mnemonicToSecretKey64(this.mnemonic, bip39Passphrase);
+    this.secretKey = mnemonicToSalherSecret32(this.mnemonic, bip39Passphrase);
     this.secretKeyHex = bytesToHex(this.secretKey);
     const derived = await secretKeyToAddress(this.secretKey, expectedPrefix);
     this.address = derived.address;
@@ -91,8 +91,8 @@ export class Wallet {
     }
 
     const cleanKey = secretKeyHex.trim();
-    if (!/^[0-9a-fA-F]{128}$/.test(cleanKey)) {
-      throw new Error('Secret key must be exactly 64 bytes (128 hexadecimal characters)');
+    if (!/^[0-9a-fA-F]{64}$/.test(cleanKey)) {
+      throw new Error('SALHER master secret must be exactly 32 bytes (64 hexadecimal characters)');
     }
 
     const derived = await secretKeyToAddress(cleanKey, expectedPrefix);
@@ -125,7 +125,7 @@ export class Wallet {
 
     // Decode and re-encode to canonicalize whitespace, casing and checksum.
     const canonicalMnemonic = entropyToMnemonic(mnemonicToEntropy(mnemonic));
-    const secretKey = mnemonicToSecretKey64(canonicalMnemonic, bip39Passphrase);
+    const secretKey = mnemonicToSalherSecret32(canonicalMnemonic, bip39Passphrase);
     const derived = await secretKeyToAddress(secretKey, expectedPrefix);
 
     this.secretKey.fill(0);
@@ -155,9 +155,36 @@ export class Wallet {
     return this.balance;
   }
 
-  async sendFlash(toAddress: string, amountKana: bigint, feeKana: bigint = 1000n): Promise<string> {
+  async getSalherAccountState(): Promise<{
+    balance: bigint;
+    salherIndex: bigint;
+    salherCommitment: string | null;
+  }> {
+    if (!this.address) {
+      throw new Error('Wallet is not initialized.');
+    }
+    const res = await this.rpc.call('getAccountProof', { address: this.address });
+    const state = res?.proof?.state ?? res?.state ?? null;
+    if (!state) {
+      return { balance: 0n, salherIndex: 0n, salherCommitment: null };
+    }
+    const balance = BigInt(state.balance ?? 0);
+    const salherIndex = BigInt(state.salherIndex ?? state.salher_index ?? 0);
+    const salherCommitment =
+      typeof (state.salherCommitment ?? state.salher_commitment) === 'string'
+        ? (state.salherCommitment ?? state.salher_commitment)
+        : null;
+    return { balance, salherIndex, salherCommitment };
+  }
+
+  async sendSalher(
+    toAddress: string,
+    amountKana: bigint,
+    feeKana: bigint = 1000n,
+    explicitStateIndex?: bigint,
+  ): Promise<string> {
     if (!this.secretKeyHex || !this.address) {
-      throw new Error('Wallet is not initialized. Create or import a signatureless STARK account first.');
+      throw new Error('Wallet is not initialized. Create or import a SALHER account first.');
     }
 
     const daaRes = await this.rpc.call('getDaaScore', {});
@@ -174,12 +201,18 @@ export class Wallet {
       throw new Error(`Node returned an invalid DAA score: ${String(daaRaw)}`);
     }
 
-    const flashHex = await buildFlashTransactionHex({
+    const stateIndex =
+      explicitStateIndex !== undefined
+        ? explicitStateIndex
+        : (await this.getSalherAccountState()).salherIndex;
+
+    const flashHex = await buildSalherTransactionHex({
       secretKey: this.secretKeyHex,
       senderAddress: this.address,
       recipientAddress: toAddress,
       amount: amountKana,
       fee: feeKana,
+      stateIndex,
       currentDaaScore: currentDaa,
       networkDomain: this.networkDomain,
     });
@@ -188,15 +221,25 @@ export class Wallet {
 
     if (res?.error) {
       const detail = typeof res.error === 'string' ? res.error : JSON.stringify(res.error);
-      throw new Error(`FLASH_STARK rejected by node: ${detail}`);
+      throw new Error(`SALHER_TX rejected by node: ${detail}`);
     }
 
     const transactionId = res?.transaction_id ?? res?.transactionId;
     if (typeof transactionId !== 'string' || transactionId.length === 0) {
-      throw new Error(`FLASH_STARK submit returned no transaction ID: ${JSON.stringify(res)}`);
+      throw new Error(`SALHER_TX submit returned no transaction ID: ${JSON.stringify(res)}`);
     }
 
     return transactionId;
+  }
+
+  /** Alias for sendSalher. */
+  async sendFlash(
+    toAddress: string,
+    amountKana: bigint,
+    feeKana: bigint = 1000n,
+    explicitStateIndex?: bigint,
+  ): Promise<string> {
+    return this.sendSalher(toAddress, amountKana, feeKana, explicitStateIndex);
   }
 
   /**
@@ -215,7 +258,7 @@ export class Wallet {
     }
 
     const prefix = addressPrefixForNetworkDomain(this.networkDomain);
-    const checkKey = mnemonicToSecretKey64(
+    const checkKey = mnemonicToSalherSecret32(
       this.mnemonic,
       this.bip39Passphrase,
     );
@@ -229,7 +272,7 @@ export class Wallet {
         bytesToHex(checkKey) !== this.secretKeyHex
       ) {
         throw new Error(
-          'Wallet mnemonic does not match the active SAQAS secret and address',
+          'Wallet mnemonic does not match the active SALHER master secret and address',
         );
       }
     } finally {
