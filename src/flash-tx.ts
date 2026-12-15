@@ -266,7 +266,7 @@ export async function buildSalherTransaction(params: BuildSalherTxParams): Promi
   );
 }
 
-/** Build and hex-encode a `SALHER_TX` transaction payload for `submitFlashTransaction`. */
+/** Build and hex-encode a `SALHER_TX` transaction payload for `submitSalherTransaction`. */
 export async function buildSalherTransactionHex(params: BuildSalherTxParams): Promise<string> {
   const bytes = await buildSalherTransaction(params);
   return bytesToHex(bytes);

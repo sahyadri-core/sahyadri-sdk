@@ -217,7 +217,7 @@ export class Wallet {
       networkDomain: this.networkDomain,
     });
 
-    const res = await this.rpc.call('submitFlashTransaction', { flash_hex: flashHex });
+    const res = await this.rpc.call('submitSalherTransaction', { salher_hex: flashHex });
 
     if (res?.error) {
       const detail = typeof res.error === 'string' ? res.error : JSON.stringify(res.error);
