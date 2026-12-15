@@ -24,14 +24,14 @@ export {
   FLASH_MAGIC,
   FLASH_EXPIRY_BUFFER,
   FLASH_TX_DEFAULTS,
-} from './flash-tx';
+} from './salher-tx';
 export type {
   SalherTxFields,
   BuildSalherTxParams,
   StarkFlashTxFields,
   BuildStarkFlashTxParams,
   SahyadriAddressPrefix,
-} from './flash-tx';
+} from './salher-tx';
 
 export {
   deriveSalherAddressHex,

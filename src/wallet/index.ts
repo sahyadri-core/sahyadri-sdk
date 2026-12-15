@@ -3,7 +3,7 @@ import {
   addressPrefixForNetworkDomain,
   buildSalherTransactionHex,
   type SahyadriAddressPrefix,
-} from '../flash-tx';
+} from '../salher-tx';
 import { DidClient } from '../did';
 import {
   generateMnemonic,
@@ -159,6 +159,8 @@ export class Wallet {
     balance: bigint;
     salherIndex: bigint;
     salherCommitment: string | null;
+    salherUsedBitmap: bigint;
+    nextFreeStateIndex: bigint;
   }> {
     if (!this.address) {
       throw new Error('Wallet is not initialized.');
@@ -166,7 +168,13 @@ export class Wallet {
     const res = await this.rpc.call('getAccountProof', { address: this.address });
     const state = res?.proof?.state ?? res?.state ?? null;
     if (!state) {
-      return { balance: 0n, salherIndex: 0n, salherCommitment: null };
+      return {
+        balance: 0n,
+        salherIndex: 0n,
+        salherCommitment: null,
+        salherUsedBitmap: 0n,
+        nextFreeStateIndex: 0n,
+      };
     }
     const balance = BigInt(state.balance ?? 0);
     const salherIndex = BigInt(state.salherIndex ?? state.salher_index ?? 0);
@@ -174,7 +182,20 @@ export class Wallet {
       typeof (state.salherCommitment ?? state.salher_commitment) === 'string'
         ? (state.salherCommitment ?? state.salher_commitment)
         : null;
-    return { balance, salherIndex, salherCommitment };
+    const salherUsedBitmap = BigInt(state.salherUsedBitmap ?? state.salher_used_bitmap ?? 0);
+
+    const EPOCH_SLOTS = 16n;
+    const freeMask = (~salherUsedBitmap) & 0xffffn;
+    let freeSlot = 0n;
+    for (let i = 0n; i < EPOCH_SLOTS; i++) {
+      if (((freeMask >> i) & 1n) === 1n) {
+        freeSlot = i;
+        break;
+      }
+    }
+    const nextFreeStateIndex = salherIndex * EPOCH_SLOTS + freeSlot;
+
+    return { balance, salherIndex, salherCommitment, salherUsedBitmap, nextFreeStateIndex };
   }
 
   async sendSalher(
@@ -204,7 +225,7 @@ export class Wallet {
     const stateIndex =
       explicitStateIndex !== undefined
         ? explicitStateIndex
-        : (await this.getSalherAccountState()).salherIndex;
+        : (await this.getSalherAccountState()).nextFreeStateIndex;
 
     const flashHex = await buildSalherTransactionHex({
       secretKey: this.secretKeyHex,

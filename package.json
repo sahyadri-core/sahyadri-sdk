@@ -1,6 +1,6 @@
 {
   "name": "@sahyadri-core/sdk",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Sahyadri L1 & Web5 SDK - Post-Quantum SALHER Cryptography",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",

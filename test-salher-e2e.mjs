@@ -23,22 +23,22 @@ const recipient = await secretKeyToAddress(recipientSk, 'csm');
 assert.ok(sender.address.startsWith('csm1'));
 assert.notEqual(sender.address, recipient.address);
 
-// 1. Build SALHER_TX at state_index = 0 (2200 B payload) and verify via WASM
+// 1. Build SALHER_TX at epoch 0, out-of-order slot 5 (stateIndex = 5, 2338 B payload)
 const tx0 = await buildSalherTransaction({
   secretKey: senderSk,
   senderAddress: sender.address,
   recipientAddress: recipient.address,
   amount: 50_000_000n,
   fee: 1_000n,
-  stateIndex: 0n,
+  stateIndex: 5n,
   currentDaaScore: 1_000n,
   networkDomain: 'sahyadri-mainnet',
 });
 
 assert.deepEqual(tx0.slice(0, 9), SALHER_TX_MAGIC);
 const authLen0 = new DataView(tx0.buffer, tx0.byteOffset).getUint32(107, true);
-assert.equal(authLen0, 2200);
-assert.equal(tx0.length, 111 + 2200);
+assert.equal(authLen0, 2338);
+assert.equal(tx0.length, 111 + 2338);
 
 const signingBytes0 = computeSalherSigningBytes(
   {
@@ -47,7 +47,7 @@ const signingBytes0 = computeSalherSigningBytes(
     recipientAddr: decodeSignaturelessAddress(recipient.address).rawAddress,
     amount: 50_000_000n,
     fee: 1_000n,
-    stateIndex: 0n,
+    stateIndex: 5n,
     expiryDaaScore: 1_090n,
   },
   'sahyadri-mainnet',
@@ -57,11 +57,11 @@ const ok0 = await verifySalher({
   senderAddrHex: sender.rawAddressHex,
   signingBytesHex: bytesToHex(signingBytes0),
   proofHex: bytesToHex(tx0.slice(111)),
-  stateIndex: 0n,
+  stateIndex: 5n,
   networkDomain: 'sahyadri-mainnet',
   actionDomain: 'payment',
 });
-assert.equal(ok0, true, 'SALHER_TX state_index=0 must verify');
+assert.equal(ok0, true, 'SALHER_TX epoch 0 slot 5 must verify');
 
 // Tampering 1 byte of signing body must fail verification
 const tamperedSigning = new Uint8Array(signingBytes0);
@@ -70,28 +70,28 @@ const bad0 = await verifySalher({
   senderAddrHex: sender.rawAddressHex,
   signingBytesHex: bytesToHex(tamperedSigning),
   proofHex: bytesToHex(tx0.slice(111)),
-  stateIndex: 0n,
+  stateIndex: 5n,
   networkDomain: 'sahyadri-mainnet',
   actionDomain: 'payment',
 });
 assert.equal(bad0, false, 'Tampered SALHER_TX must fail verification');
 
-// 2. Build SALHER_TX at state_index = 1 (2184 B payload)
+// 2. Build SALHER_TX at epoch 1, slot 0 (stateIndex = 16, 2322 B steady-state payload)
 const tx1 = await buildSalherTransaction({
   secretKey: senderSk,
   senderAddress: sender.address,
   recipientAddress: recipient.address,
   amount: 25_000_000n,
   fee: 1_000n,
-  stateIndex: 1n,
+  stateIndex: 16n,
   currentDaaScore: 1_010n,
   networkDomain: 'sahyadri-mainnet',
 });
 const authLen1 = new DataView(tx1.buffer, tx1.byteOffset).getUint32(107, true);
-assert.equal(authLen1, 2184);
-assert.equal(tx1.length, 111 + 2184);
+assert.equal(authLen1, 2322);
+assert.equal(tx1.length, 111 + 2322);
 
-// 3. Web5 DID create (version=1 -> state_index=0) SALHER proof + verification
+// 3. Web5 DID create (version=1 -> epoch 0 slot 0) SALHER proof + verification
 const did = addressToDid(sender.address);
 const doc = JSON.stringify({ service: 'https://sahyadri.io' });
 const didProof = await proveDidSalherOperation({
@@ -118,4 +118,4 @@ assert.equal(didOk, true, 'Web5 DID SALHER create proof must verify');
 
 senderSk.fill(0);
 recipientSk.fill(0);
-console.log('SALHER SDK E2E tests passed (SALHER_TX index 0 & 1, tamper reject, Web5 DID).');
+console.log('SALHER Epoch Merkle Window SDK E2E tests passed (epoch 0 slot 5, epoch 1 slot 0, tamper reject, Web5 DID).');

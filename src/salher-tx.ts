@@ -4,7 +4,7 @@
  * Matches `consensus/core/src/tx.rs` (`SalherTransaction`) byte-for-byte:
  * - Zero public keys / zero Dilithium or ECDSA signatures
  * - Stateful QROM ratchet (`state_index`: 0, 1, 2, ...)
- * - Canonical 2200 B payload at state_index == 0; 2184 B payload at state_index >= 1
+ * - Canonical 2338 B epoch-0 payload (state_index < 16); 2322 B steady-state payload (state_index >= 16)
  */
 
 import { sha3_256 } from '@noble/hashes/sha3.js';
@@ -245,7 +245,8 @@ export async function buildSalherTransaction(params: BuildSalherTxParams): Promi
   });
 
   const authPayload = hexToBytes(authHex);
-  const expectedPayloadLen = stateIndex === 0n ? 2200 : 2184;
+  const epoch = stateIndex / 16n;
+  const expectedPayloadLen = epoch === 0n ? 2338 : 2322;
   if (authPayload.length !== expectedPayloadLen) {
     throw new Error(
       `Invalid SALHER payload size: expected ${expectedPayloadLen} bytes for state_index=${stateIndex}, got ${authPayload.length}`,
