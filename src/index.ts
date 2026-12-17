@@ -10,39 +10,41 @@ export * from './wallet';
 export * from './mnemonic';
 
 export {
-  buildSalherTransaction,
-  buildSalherTransactionHex,
-  computeSalherTxId,
-  computeSalherSigningBytes,
+  buildSarasTransaction,
+  buildSarasTransactionHex,
+  computeSarasTxId,
+  computeSarasSigningBytes,
   addressPrefixForNetworkDomain,
-  SALHER_TX_VERSION,
-  SALHER_TX_MAGIC,
-  SALHER_TX_DEFAULTS,
+  SARAS_TX_VERSION,
+  SARAS_TX_MAGIC,
+  SARAS_TX_DEFAULTS,
   buildFlashTransaction,
   buildFlashTransactionHex,
   FLASH_VERSION,
   FLASH_MAGIC,
   FLASH_EXPIRY_BUFFER,
   FLASH_TX_DEFAULTS,
-} from './salher-tx';
+} from './saras-tx';
 export type {
-  SalherTxFields,
-  BuildSalherTxParams,
+  SarasTxFields,
+  BuildSarasTxParams,
   StarkFlashTxFields,
   BuildStarkFlashTxParams,
   SahyadriAddressPrefix,
-} from './salher-tx';
+} from './saras-tx';
 
 export {
-  deriveSalherAddressHex,
+  deriveSarasAddressHex,
   deriveSignaturelessAddressHex,
-  authorizeSalher,
-  verifySalher,
+  authorizeSaras,
+  verifySaras,
   verifyBalance,
   isSmtProofValid,
   initVerifier,
   verifyChainProof,
   isChainProofValid,
   inspectChainProof,
+  inspectDhet,
+  verifyDhet,
 } from './verify';
-export type { AuthorizeSalherParams, VerifySalherParams } from './verify';
+export type { AuthorizeSarasParams, VerifySarasParams, DhetInfo } from './verify';

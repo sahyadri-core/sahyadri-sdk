@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   Wallet,
   generateMnemonic,
-  mnemonicToSalherSecret32,
+  mnemonicToSarasSecret32,
   secretKeyToAddress,
   createShamirBackupShares,
   restoreShamirBackupShares,
@@ -27,7 +27,7 @@ function combinationsOfThree(values) {
 }
 
 async function addressFor(mnemonic, passphrase = '') {
-  const secret = mnemonicToSalherSecret32(mnemonic, passphrase);
+  const secret = mnemonicToSarasSecret32(mnemonic, passphrase);
 
   try {
     return (await secretKeyToAddress(secret, 'csm')).address;
@@ -65,7 +65,7 @@ for (const subset of subsets) {
   assert.equal(restored.bip39Passphrase, bip39Passphrase);
   assert.equal(restored.address, address24);
 
-  const expectedKey = mnemonicToSalherSecret32(
+  const expectedKey = mnemonicToSarasSecret32(
     phrase24,
     bip39Passphrase,
   );

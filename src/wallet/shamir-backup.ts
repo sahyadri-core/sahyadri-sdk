@@ -12,7 +12,7 @@ import {
 import {
   entropyToMnemonic,
   mnemonicToEntropy,
-  mnemonicToSalherSecret32,
+  mnemonicToSarasSecret32,
   validateMnemonic,
 } from '../mnemonic';
 import { sha3 } from '../sha3';
@@ -537,7 +537,7 @@ export async function createShamirBackupShares(
 
   const bip39Passphrase = decoder.decode(bip39Password);
   const entropy = mnemonicToEntropy(canonicalMnemonic);
-  const secretKey = mnemonicToSalherSecret32(canonicalMnemonic, bip39Passphrase);
+  const secretKey = mnemonicToSarasSecret32(canonicalMnemonic, bip39Passphrase);
 
   let payload: Uint8Array | undefined;
   let masterKey: Uint8Array | undefined;
@@ -655,7 +655,7 @@ export async function createShamirBackupShares(
 }
 
 /**
- * Restore the original mnemonic and SALHER master secret from exactly threshold shares.
+ * Restore the original mnemonic and SARAS master secret from exactly threshold shares.
  *
  * expectedAddress must be obtained independently from the wallet owner.
  * A self-asserted address inside the shares is never trusted by itself.
@@ -818,7 +818,7 @@ export async function restoreShamirBackupShares(
       passphraseBytes.fill(0);
     }
 
-    recoveredSecretKey = mnemonicToSalherSecret32(
+    recoveredSecretKey = mnemonicToSarasSecret32(
       mnemonic,
       bip39Passphrase,
     );

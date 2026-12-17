@@ -6,8 +6,8 @@ import {
   mnemonicToEntropy,
   entropyToMnemonic,
   mnemonicToSeed64,
-  mnemonicToSalherSecret32,
-  deriveSalherMasterSecret32,
+  mnemonicToSarasSecret32,
+  deriveSarasMasterSecret32,
   bytesToHex,
 } from './dist/index.mjs';
 
@@ -33,18 +33,18 @@ assert.equal(generated24.split(' ').length, 24);
 assert.equal(mnemonicToEntropy(generated12).length, 16);
 assert.equal(mnemonicToEntropy(generated24).length, 32);
 
-const keyA = mnemonicToSalherSecret32(phrase12, 'TREZOR', 0);
-const keyB = mnemonicToSalherSecret32(phrase12, 'TREZOR', 0);
+const keyA = mnemonicToSarasSecret32(phrase12, 'TREZOR', 0);
+const keyB = mnemonicToSarasSecret32(phrase12, 'TREZOR', 0);
 assert.equal(keyA.length, 32);
 assert.deepEqual(keyA, keyB);
 
 const masterSeed = mnemonicToSeed64(phrase12, 'TREZOR');
-const account0 = deriveSalherMasterSecret32(masterSeed, 0);
-const account1 = deriveSalherMasterSecret32(masterSeed, 1);
+const account0 = deriveSarasMasterSecret32(masterSeed, 0);
+const account1 = deriveSarasMasterSecret32(masterSeed, 1);
 assert.notDeepEqual(account0, account1);
 
 for (const bytes of [entropy12, keyA, keyB, masterSeed, account0, account1]) {
   bytes.fill(0);
 }
 
-console.log('BIP39 standard vector + SALHER 32-byte HKDF tests passed.');
+console.log('BIP39 standard vector + SARAS 32-byte HKDF tests passed.');

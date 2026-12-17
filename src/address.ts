@@ -1,6 +1,6 @@
 // Pure signatureless Bech32m address encoding & decoding (Version 130 -> csm1s...).
 
-import { deriveSalherAddressHex } from './verify';
+import { deriveSarasAddressHex } from './verify';
 
 const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
 export const SIGNATURELESS_ADDRESS_VERSION = 130;
@@ -113,7 +113,7 @@ export function rawAddressToBech32m(
 }
 
 /**
- * Derive a Bech32m signatureless address (`csm1s...`) directly from a 32-byte (256-bit) SALHER master secret.
+ * Derive a Bech32m signatureless address (`csm1s...`) directly from a 32-byte (256-bit) SARAS master secret.
  */
 export async function secretKeyToAddress(
   masterSecret32: Uint8Array | string,
@@ -121,9 +121,9 @@ export async function secretKeyToAddress(
 ): Promise<{ address: string; rawAddressHex: string }> {
   const skHex = typeof masterSecret32 === 'string' ? masterSecret32.trim() : bytesToHex(masterSecret32);
   if (!/^[0-9a-fA-F]{64}$/.test(skHex)) {
-    throw new Error('SALHER master secret must be exactly 32 bytes (64 hexadecimal characters)');
+    throw new Error('SARAS master secret must be exactly 32 bytes (64 hexadecimal characters)');
   }
-  const rawAddressHex = await deriveSalherAddressHex(skHex);
+  const rawAddressHex = await deriveSarasAddressHex(skHex);
   const address = rawAddressToBech32m(rawAddressHex, prefix);
   return { address, rawAddressHex };
 }
@@ -140,7 +140,7 @@ export function isValidAddress(addr: string): boolean {
 
 /**
  * Decode a Bech32m signatureless address (`csm1s...`) into its prefix, version (130),
- * and 32-byte SALHER address payload.
+ * and 32-byte SARAS address payload.
  */
 export function decodeSignaturelessAddress(address: string): {
   prefix: string;

@@ -1,13 +1,13 @@
 import { bytesToHex, hexToBytes, secretKeyToAddress } from '../address';
 import {
   addressPrefixForNetworkDomain,
-  buildSalherTransactionHex,
+  buildSarasTransactionHex,
   type SahyadriAddressPrefix,
-} from '../salher-tx';
+} from '../saras-tx';
 import { DidClient } from '../did';
 import {
   generateMnemonic,
-  mnemonicToSalherSecret32,
+  mnemonicToSarasSecret32,
   mnemonicToEntropy,
   entropyToMnemonic,
 } from '../mnemonic';
@@ -67,7 +67,7 @@ export class Wallet {
     }
     this.bip39Passphrase = bip39Passphrase;
     this.mnemonic = generateMnemonic(strength);
-    this.secretKey = mnemonicToSalherSecret32(this.mnemonic, bip39Passphrase);
+    this.secretKey = mnemonicToSarasSecret32(this.mnemonic, bip39Passphrase);
     this.secretKeyHex = bytesToHex(this.secretKey);
     const derived = await secretKeyToAddress(this.secretKey, expectedPrefix);
     this.address = derived.address;
@@ -92,7 +92,7 @@ export class Wallet {
 
     const cleanKey = secretKeyHex.trim();
     if (!/^[0-9a-fA-F]{64}$/.test(cleanKey)) {
-      throw new Error('SALHER master secret must be exactly 32 bytes (64 hexadecimal characters)');
+      throw new Error('SARAS master secret must be exactly 32 bytes (64 hexadecimal characters)');
     }
 
     const derived = await secretKeyToAddress(cleanKey, expectedPrefix);
@@ -125,7 +125,7 @@ export class Wallet {
 
     // Decode and re-encode to canonicalize whitespace, casing and checksum.
     const canonicalMnemonic = entropyToMnemonic(mnemonicToEntropy(mnemonic));
-    const secretKey = mnemonicToSalherSecret32(canonicalMnemonic, bip39Passphrase);
+    const secretKey = mnemonicToSarasSecret32(canonicalMnemonic, bip39Passphrase);
     const derived = await secretKeyToAddress(secretKey, expectedPrefix);
 
     this.secretKey.fill(0);
@@ -155,11 +155,11 @@ export class Wallet {
     return this.balance;
   }
 
-  async getSalherAccountState(): Promise<{
+  async getSarasAccountState(): Promise<{
     balance: bigint;
-    salherIndex: bigint;
-    salherCommitment: string | null;
-    salherUsedBitmap: bigint;
+    sarasIndex: bigint;
+    sarasCommitment: string | null;
+    sarasUsedBitmap: bigint;
     nextFreeStateIndex: bigint;
   }> {
     if (!this.address) {
@@ -170,22 +170,22 @@ export class Wallet {
     if (!state) {
       return {
         balance: 0n,
-        salherIndex: 0n,
-        salherCommitment: null,
-        salherUsedBitmap: 0n,
+        sarasIndex: 0n,
+        sarasCommitment: null,
+        sarasUsedBitmap: 0n,
         nextFreeStateIndex: 0n,
       };
     }
     const balance = BigInt(state.balance ?? 0);
-    const salherIndex = BigInt(state.salherIndex ?? state.salher_index ?? 0);
-    const salherCommitment =
-      typeof (state.salherCommitment ?? state.salher_commitment) === 'string'
-        ? (state.salherCommitment ?? state.salher_commitment)
+    const sarasIndex = BigInt(state.sarasIndex ?? state.saras_index ?? 0);
+    const sarasCommitment =
+      typeof (state.sarasCommitment ?? state.saras_commitment) === 'string'
+        ? (state.sarasCommitment ?? state.saras_commitment)
         : null;
-    const salherUsedBitmap = BigInt(state.salherUsedBitmap ?? state.salher_used_bitmap ?? 0);
+    const sarasUsedBitmap = BigInt(state.sarasUsedBitmap ?? state.saras_used_bitmap ?? 0);
 
     const EPOCH_SLOTS = 16n;
-    const freeMask = (~salherUsedBitmap) & 0xffffn;
+    const freeMask = (~sarasUsedBitmap) & 0xffffn;
     let freeSlot = 0n;
     for (let i = 0n; i < EPOCH_SLOTS; i++) {
       if (((freeMask >> i) & 1n) === 1n) {
@@ -193,19 +193,19 @@ export class Wallet {
         break;
       }
     }
-    const nextFreeStateIndex = salherIndex * EPOCH_SLOTS + freeSlot;
+    const nextFreeStateIndex = sarasIndex * EPOCH_SLOTS + freeSlot;
 
-    return { balance, salherIndex, salherCommitment, salherUsedBitmap, nextFreeStateIndex };
+    return { balance, sarasIndex, sarasCommitment, sarasUsedBitmap, nextFreeStateIndex };
   }
 
-  async sendSalher(
+  async sendSaras(
     toAddress: string,
     amountKana: bigint,
     feeKana: bigint = 1000n,
     explicitStateIndex?: bigint,
   ): Promise<string> {
     if (!this.secretKeyHex || !this.address) {
-      throw new Error('Wallet is not initialized. Create or import a SALHER account first.');
+      throw new Error('Wallet is not initialized. Create or import a SARAS account first.');
     }
 
     const daaRes = await this.rpc.call('getDaaScore', {});
@@ -225,9 +225,9 @@ export class Wallet {
     const stateIndex =
       explicitStateIndex !== undefined
         ? explicitStateIndex
-        : (await this.getSalherAccountState()).nextFreeStateIndex;
+        : (await this.getSarasAccountState()).nextFreeStateIndex;
 
-    const flashHex = await buildSalherTransactionHex({
+    const flashHex = await buildSarasTransactionHex({
       secretKey: this.secretKeyHex,
       senderAddress: this.address,
       recipientAddress: toAddress,
@@ -238,29 +238,29 @@ export class Wallet {
       networkDomain: this.networkDomain,
     });
 
-    const res = await this.rpc.call('submitSalherTransaction', { salher_hex: flashHex });
+    const res = await this.rpc.call('submitFlashTransaction', { flash_hex: flashHex });
 
     if (res?.error) {
       const detail = typeof res.error === 'string' ? res.error : JSON.stringify(res.error);
-      throw new Error(`SALHER_TX rejected by node: ${detail}`);
+      throw new Error(`SARAS_TX rejected by node: ${detail}`);
     }
 
     const transactionId = res?.transaction_id ?? res?.transactionId;
     if (typeof transactionId !== 'string' || transactionId.length === 0) {
-      throw new Error(`SALHER_TX submit returned no transaction ID: ${JSON.stringify(res)}`);
+      throw new Error(`SARAS_TX submit returned no transaction ID: ${JSON.stringify(res)}`);
     }
 
     return transactionId;
   }
 
-  /** Alias for sendSalher. */
+  /** Alias for sendSaras. */
   async sendFlash(
     toAddress: string,
     amountKana: bigint,
     feeKana: bigint = 1000n,
     explicitStateIndex?: bigint,
   ): Promise<string> {
-    return this.sendSalher(toAddress, amountKana, feeKana, explicitStateIndex);
+    return this.sendSaras(toAddress, amountKana, feeKana, explicitStateIndex);
   }
 
   /**
@@ -279,7 +279,7 @@ export class Wallet {
     }
 
     const prefix = addressPrefixForNetworkDomain(this.networkDomain);
-    const checkKey = mnemonicToSalherSecret32(
+    const checkKey = mnemonicToSarasSecret32(
       this.mnemonic,
       this.bip39Passphrase,
     );
@@ -293,7 +293,7 @@ export class Wallet {
         bytesToHex(checkKey) !== this.secretKeyHex
       ) {
         throw new Error(
-          'Wallet mnemonic does not match the active SALHER master secret and address',
+          'Wallet mnemonic does not match the active SARAS master secret and address',
         );
       }
     } finally {

@@ -1,7 +1,7 @@
 /**
- * Sahyadri BIP-39 Mnemonic & 32-Byte (256-Bit) SALHER Master Secret Derivation.
+ * Sahyadri BIP-39 Mnemonic & 32-Byte (256-Bit) SARAS Master Secret Derivation.
  * Works natively in both Web Browsers (WebCrypto) and Node.js without external bundlers.
- * Mirrors `wallet/core/src/shamir_backup.rs::derive_salher_secret_from_mnemonic` byte-for-byte.
+ * Mirrors `wallet/core/src/shamir_backup.rs::derive_saras_secret_from_mnemonic` byte-for-byte.
  */
 
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
@@ -11,8 +11,8 @@ import { wordlist } from './wordlist.js';
 
 const BIP39_WORDLIST: readonly string[] = wordlist;
 
-const SALHER_HKDF_SALT = 'SAHYADRI/SALHER/HKDF-SHA512';
-const SALHER_HKDF_INFO = 'SAHYADRI/SALHER/MASTER-SECRET';
+const SARAS_HKDF_SALT = 'SAHYADRI/SARAS/HKDF-SHA512';
+const SARAS_HKDF_INFO = 'SAHYADRI/SARAS/MASTER-SECRET';
 
 function getRandomBytes(length: number): Uint8Array {
   const buf = new Uint8Array(length);
@@ -104,10 +104,10 @@ export function mnemonicToSeed64(
 }
 
 /**
- * SALHER master-secret derivation (32 bytes / 256 bits).
- * Uses domain-separated HKDF-SHA512 matching Rust `derive_salher_secret_from_mnemonic`.
+ * SARAS master-secret derivation (32 bytes / 256 bits).
+ * Uses domain-separated HKDF-SHA512 matching Rust `derive_saras_secret_from_mnemonic`.
  */
-export function deriveSalherMasterSecret32(
+export function deriveSarasMasterSecret32(
   bip39Seed: Uint8Array,
   accountIndex: number = 0,
 ): Uint8Array {
@@ -120,12 +120,12 @@ export function deriveSalherMasterSecret32(
     accountIndex < 0 ||
     accountIndex > 0xffffffff
   ) {
-    throw new Error('SALHER account index must be a u32');
+    throw new Error('SARAS account index must be a u32');
   }
 
   const encoder = new TextEncoder();
-  const salt = encoder.encode(SALHER_HKDF_SALT);
-  const label = encoder.encode(SALHER_HKDF_INFO);
+  const salt = encoder.encode(SARAS_HKDF_SALT);
+  const label = encoder.encode(SARAS_HKDF_INFO);
 
   const info = new Uint8Array(label.length + 4);
   info.set(label);
@@ -135,10 +135,10 @@ export function deriveSalherMasterSecret32(
 }
 
 /**
- * Derive the 32-byte SALHER master secret from a standard BIP39 mnemonic.
+ * Derive the 32-byte SARAS master secret from a standard BIP39 mnemonic.
  * The optional passphrase is the BIP39 passphrase, not a Shamir password.
  */
-export function mnemonicToSalherSecret32(
+export function mnemonicToSarasSecret32(
   mnemonic: string,
   passphrase: string = '',
   accountIndex: number = 0,
@@ -146,7 +146,7 @@ export function mnemonicToSalherSecret32(
   const seed = mnemonicToSeed64(mnemonic, passphrase);
 
   try {
-    return deriveSalherMasterSecret32(seed, accountIndex);
+    return deriveSarasMasterSecret32(seed, accountIndex);
   } finally {
     seed.fill(0);
   }

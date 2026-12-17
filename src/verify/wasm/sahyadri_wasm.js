@@ -112,54 +112,7 @@ function takeObject(idx) {
     return ret;
 }
 /**
- * Generate a canonical SALHER authorization payload (hex) for arbitrary signing bytes
- * at any ratchet `state_index`, `network_domain` (e.g. "sahyadri-mainnet", "sahyadri-devnet", "csm"),
- * and `action_domain` ("payment" | "did").
- * @param {string} master_secret_hex
- * @param {string} sender_addr_hex
- * @param {string} signing_bytes_hex
- * @param {bigint} state_index
- * @param {string} network_domain
- * @param {string} action_domain
- * @returns {string}
- */
-export function salher_authorize_wasm(master_secret_hex, sender_addr_hex, signing_bytes_hex, state_index, network_domain, action_domain) {
-    let deferred7_0;
-    let deferred7_1;
-    try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passStringToWasm0(master_secret_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(sender_addr_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
-        const len1 = WASM_VECTOR_LEN;
-        const ptr2 = passStringToWasm0(signing_bytes_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
-        const len2 = WASM_VECTOR_LEN;
-        const ptr3 = passStringToWasm0(network_domain, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
-        const len3 = WASM_VECTOR_LEN;
-        const ptr4 = passStringToWasm0(action_domain, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
-        const len4 = WASM_VECTOR_LEN;
-        wasm.salher_authorize_wasm(retptr, ptr0, len0, ptr1, len1, ptr2, len2, state_index, ptr3, len3, ptr4, len4);
-        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-        var ptr6 = r0;
-        var len6 = r1;
-        if (r3) {
-            ptr6 = 0; len6 = 0;
-            throw takeObject(r2);
-        }
-        deferred7_0 = ptr6;
-        deferred7_1 = len6;
-        return getStringFromWasm0(ptr6, len6);
-    } finally {
-        wasm.__wbindgen_add_to_stack_pointer(16);
-        wasm.__wbindgen_export_2(deferred7_0, deferred7_1, 1);
-    }
-}
-
-/**
- * Verify a serialized SALHER authorization payload (hex) against `sender_addr_hex` and `tx_hash_hex`.
+ * Verify a serialized SARAS authorization payload (hex) against `sender_addr_hex` and `tx_hash_hex`.
  * @param {string} sender_addr_hex
  * @param {string} tx_hash_hex
  * @param {string} proof_hex
@@ -187,19 +140,55 @@ export function verify_signatureless_auth_wasm(sender_addr_hex, tx_hash_hex, pro
     }
 }
 
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
 /**
- * Derive a 32-byte SALHER address (64-char hex) from a 32-byte master secret (64-char hex).
+ * Trustless O(1) verification of a serialized `DHET` (Dhara Epoch Terminal) proof
+ * against trusted `expected_genesis_hash_hex` and `expected_genesis_root_hex`.
+ * @param {Uint8Array} dhet_bytes
+ * @param {string} expected_genesis_hash_hex
+ * @param {string} expected_genesis_root_hex
+ * @returns {boolean}
+ */
+export function verify_dhet_wasm(dhet_bytes, expected_genesis_hash_hex, expected_genesis_root_hex) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passArray8ToWasm0(dhet_bytes, wasm.__wbindgen_export_0);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(expected_genesis_hash_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(expected_genesis_root_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len2 = WASM_VECTOR_LEN;
+        wasm.verify_dhet_wasm(retptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        if (r2) {
+            throw takeObject(r1);
+        }
+        return r0 !== 0;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
+ * Derive a 32-byte SARAS address (64-char hex) from a 32-byte master secret (64-char hex).
  * @param {string} master_secret_hex
  * @returns {string}
  */
-export function salher_derive_address_wasm(master_secret_hex) {
+export function saras_derive_address_wasm(master_secret_hex) {
     let deferred3_0;
     let deferred3_1;
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
         const ptr0 = passStringToWasm0(master_secret_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
         const len0 = WASM_VECTOR_LEN;
-        wasm.salher_derive_address_wasm(retptr, ptr0, len0);
+        wasm.saras_derive_address_wasm(retptr, ptr0, len0);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -220,7 +209,39 @@ export function salher_derive_address_wasm(master_secret_hex) {
 }
 
 /**
- * Generate a serialized SALHER authorization payload (hex) authorizing `tx_hash_hex`
+ * Derive a 32-byte signatureless Sahyadri address (64-char hex) from a 64-byte secret key (128-char hex).
+ * @param {string} sk_hex
+ * @returns {string}
+ */
+export function derive_signatureless_address_wasm(sk_hex) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passStringToWasm0(sk_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.derive_signatureless_address_wasm(retptr, ptr0, len0);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        var ptr2 = r0;
+        var len2 = r1;
+        if (r3) {
+            ptr2 = 0; len2 = 0;
+            throw takeObject(r2);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+        wasm.__wbindgen_export_2(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Generate a serialized SARAS authorization payload (hex) authorizing `tx_hash_hex`
  * for `sender_addr_hex` using secret key material `sk_hex` at `state_index`.
  * @param {string} sk_hex
  * @param {string} sender_addr_hex
@@ -258,19 +279,62 @@ export function prove_signatureless_auth_wasm(sk_hex, sender_addr_hex, tx_hash_h
     }
 }
 
+function isLikeNone(x) {
+    return x === undefined || x === null;
+}
 /**
- * Derive a 32-byte signatureless Sahyadri address (64-char hex) from a 64-byte secret key (128-char hex).
- * @param {string} sk_hex
+ * Verify a canonical SARAS authorization payload (hex) against on-chain `(state_index, onchain_comm_hex)`.
+ * @param {string} sender_addr_hex
+ * @param {string} signing_bytes_hex
+ * @param {string} proof_hex
+ * @param {bigint} state_index
+ * @param {string | null | undefined} onchain_comm_hex
+ * @param {string} network_domain
+ * @param {string} action_domain
+ * @returns {boolean}
+ */
+export function saras_verify_wasm(sender_addr_hex, signing_bytes_hex, proof_hex, state_index, onchain_comm_hex, network_domain, action_domain) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passStringToWasm0(sender_addr_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(signing_bytes_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(proof_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len2 = WASM_VECTOR_LEN;
+        var ptr3 = isLikeNone(onchain_comm_hex) ? 0 : passStringToWasm0(onchain_comm_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        var len3 = WASM_VECTOR_LEN;
+        const ptr4 = passStringToWasm0(network_domain, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len4 = WASM_VECTOR_LEN;
+        const ptr5 = passStringToWasm0(action_domain, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len5 = WASM_VECTOR_LEN;
+        wasm.saras_verify_wasm(retptr, ptr0, len0, ptr1, len1, ptr2, len2, state_index, ptr3, len3, ptr4, len4, ptr5, len5);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        if (r2) {
+            throw takeObject(r1);
+        }
+        return r0 !== 0;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
+ * Inspect a serialized `DHET` (Dhara Epoch Terminal) blob without full verification.
+ * Returns JSON with epoch_index, tip_step_count, blue_work, and hex hashes/roots.
+ * @param {Uint8Array} dhet_bytes
  * @returns {string}
  */
-export function derive_signatureless_address_wasm(sk_hex) {
+export function inspect_dhet_wasm(dhet_bytes) {
     let deferred3_0;
     let deferred3_1;
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passStringToWasm0(sk_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passArray8ToWasm0(dhet_bytes, wasm.__wbindgen_export_0);
         const len0 = WASM_VECTOR_LEN;
-        wasm.derive_signatureless_address_wasm(retptr, ptr0, len0);
+        wasm.inspect_dhet_wasm(retptr, ptr0, len0);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -290,45 +354,50 @@ export function derive_signatureless_address_wasm(sk_hex) {
     }
 }
 
-function isLikeNone(x) {
-    return x === undefined || x === null;
-}
 /**
- * Verify a canonical SALHER authorization payload (hex) against on-chain `(state_index, onchain_comm_hex)`.
+ * Generate a canonical SARAS authorization payload (hex) for arbitrary signing bytes
+ * at any ratchet `state_index`, `network_domain` (e.g. "sahyadri-mainnet", "sahyadri-devnet", "csm"),
+ * and `action_domain` ("payment" | "did").
+ * @param {string} master_secret_hex
  * @param {string} sender_addr_hex
  * @param {string} signing_bytes_hex
- * @param {string} proof_hex
  * @param {bigint} state_index
- * @param {string | null | undefined} onchain_comm_hex
  * @param {string} network_domain
  * @param {string} action_domain
- * @returns {boolean}
+ * @returns {string}
  */
-export function salher_verify_wasm(sender_addr_hex, signing_bytes_hex, proof_hex, state_index, onchain_comm_hex, network_domain, action_domain) {
+export function saras_authorize_wasm(master_secret_hex, sender_addr_hex, signing_bytes_hex, state_index, network_domain, action_domain) {
+    let deferred7_0;
+    let deferred7_1;
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passStringToWasm0(sender_addr_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr0 = passStringToWasm0(master_secret_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
         const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(signing_bytes_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr1 = passStringToWasm0(sender_addr_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
         const len1 = WASM_VECTOR_LEN;
-        const ptr2 = passStringToWasm0(proof_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr2 = passStringToWasm0(signing_bytes_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
         const len2 = WASM_VECTOR_LEN;
-        var ptr3 = isLikeNone(onchain_comm_hex) ? 0 : passStringToWasm0(onchain_comm_hex, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
-        var len3 = WASM_VECTOR_LEN;
-        const ptr4 = passStringToWasm0(network_domain, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const ptr3 = passStringToWasm0(network_domain, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
+        const len3 = WASM_VECTOR_LEN;
+        const ptr4 = passStringToWasm0(action_domain, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
         const len4 = WASM_VECTOR_LEN;
-        const ptr5 = passStringToWasm0(action_domain, wasm.__wbindgen_export_0, wasm.__wbindgen_export_1);
-        const len5 = WASM_VECTOR_LEN;
-        wasm.salher_verify_wasm(retptr, ptr0, len0, ptr1, len1, ptr2, len2, state_index, ptr3, len3, ptr4, len4, ptr5, len5);
+        wasm.saras_authorize_wasm(retptr, ptr0, len0, ptr1, len1, ptr2, len2, state_index, ptr3, len3, ptr4, len4);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-        if (r2) {
-            throw takeObject(r1);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        var ptr6 = r0;
+        var len6 = r1;
+        if (r3) {
+            ptr6 = 0; len6 = 0;
+            throw takeObject(r2);
         }
-        return r0 !== 0;
+        deferred7_0 = ptr6;
+        deferred7_1 = len6;
+        return getStringFromWasm0(ptr6, len6);
     } finally {
         wasm.__wbindgen_add_to_stack_pointer(16);
+        wasm.__wbindgen_export_2(deferred7_0, deferred7_1, 1);
     }
 }
 

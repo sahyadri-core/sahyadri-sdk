@@ -1,7 +1,7 @@
 {
   "name": "@sahyadri-core/sdk",
-  "version": "1.0.5",
-  "description": "Sahyadri L1 & Web5 SDK - Post-Quantum SALHER Cryptography",
+  "version": "1.0.6",
+  "description": "Sahyadri L1 & Web5 SDK - Post-Quantum SARAS Cryptography",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -15,7 +15,7 @@
   "scripts": {
     "prebuild": "node scripts/embed-wasm.mjs",
     "build": "tsup src/index.ts --format cjs,esm --dts && cp dist/index.d.mts dist/index.d.ts",
-    "test": "node test-bip39-salher.mjs && node test-shamir-backup.mjs && node test-salher-e2e.mjs"
+    "test": "node test-bip39-saras.mjs && node test-shamir-backup.mjs && node test-saras-e2e.mjs"
   },
   "keywords": [
     "sahyadri",

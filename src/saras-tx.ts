@@ -1,7 +1,7 @@
 /**
- * Sahyadri Post-Quantum SALHER Transaction (`SALHER_TX`) builder.
+ * Sahyadri Post-Quantum SARAS Transaction (`SARAS_TX`) builder.
  *
- * Matches `consensus/core/src/tx.rs` (`SalherTransaction`) byte-for-byte:
+ * Matches `consensus/core/src/tx.rs` (`SarasTransaction`) byte-for-byte:
  * - Zero public keys / zero Dilithium or ECDSA signatures
  * - Stateful QROM ratchet (`state_index`: 0, 1, 2, ...)
  * - Canonical 2338 B epoch-0 payload (state_index < 16); 2322 B steady-state payload (state_index >= 16)
@@ -9,14 +9,14 @@
 
 import { sha3_256 } from '@noble/hashes/sha3.js';
 import { bytesToHex, decodeSignaturelessAddress, hexToBytes } from './address';
-import { authorizeSalher, deriveSalherAddressHex } from './verify';
+import { authorizeSaras, deriveSarasAddressHex } from './verify';
 
-export const SALHER_TX_VERSION = 1;
-export const SALHER_TX_MAGIC: Uint8Array = new TextEncoder().encode('SALHER_TX');
-const SALHER_ID_DOMAIN = 'SAHYADRI_SALHER_ID';
+export const SARAS_TX_VERSION = 1;
+export const SARAS_TX_MAGIC: Uint8Array = new TextEncoder().encode('FLASH_TX');
+const SARAS_ID_DOMAIN = 'SAHYADRI_SARAS_ID';
 
-export const FLASH_VERSION = SALHER_TX_VERSION;
-export const FLASH_MAGIC = SALHER_TX_MAGIC;
+export const FLASH_VERSION = SARAS_TX_VERSION;
+export const FLASH_MAGIC = SARAS_TX_MAGIC;
 
 export type SahyadriAddressPrefix = 'csm' | 'csmtest' | 'csmdev' | 'csmsim';
 
@@ -109,7 +109,7 @@ function concat(...arrays: Uint8Array[]): Uint8Array {
   return out;
 }
 
-export interface SalherTxFields {
+export interface SarasTxFields {
   version: number;
   senderAddr: Uint8Array;    // 32 bytes
   recipientAddr: Uint8Array; // 32 bytes
@@ -119,11 +119,11 @@ export interface SalherTxFields {
   expiryDaaScore: bigint;
 }
 
-/** Deterministic unique `salher_id` matching `SalherTransaction::salher_id()`. */
-export function computeSalherTxId(fields: SalherTxFields): Uint8Array {
+/** Deterministic unique `saras_id` matching `SarasTransaction::saras_id()`. */
+export function computeSarasTxId(fields: SarasTxFields): Uint8Array {
   return sha3_256(
     concat(
-      new TextEncoder().encode(SALHER_ID_DOMAIN),
+      new TextEncoder().encode(SARAS_ID_DOMAIN),
       u16LE(fields.version),
       fields.senderAddr,
       fields.recipientAddr,
@@ -136,10 +136,10 @@ export function computeSalherTxId(fields: SalherTxFields): Uint8Array {
 }
 
 /**
- * Canonical signing body bytes matching `SalherTransaction::signing_bytes(network_domain.as_bytes())`.
+ * Canonical signing body bytes matching `SarasTransaction::signing_bytes(network_domain.as_bytes())`.
  */
-export function computeSalherSigningBytes(
-  fields: SalherTxFields,
+export function computeSarasSigningBytes(
+  fields: SarasTxFields,
   networkDomain: string = 'sahyadri-mainnet',
 ): Uint8Array {
   const network = parseNetworkDomain(networkDomain);
@@ -156,8 +156,8 @@ export function computeSalherSigningBytes(
   );
 }
 
-export interface BuildSalherTxParams {
-  /** Sender's 32-byte (256-bit) SALHER master secret (Uint8Array of 32 bytes or 64-char hex) */
+export interface BuildSarasTxParams {
+  /** Sender's 32-byte (256-bit) SARAS master secret (Uint8Array of 32 bytes or 64-char hex) */
   secretKey: Uint8Array | string;
   /** Sender's Bech32m address (`csm1s...` / `csmtest1s...`) */
   senderAddress: string;
@@ -167,7 +167,7 @@ export interface BuildSalherTxParams {
   amount: bigint;
   /** Fee in kana (minimum 1000) */
   fee: bigint;
-  /** Monotonic on-chain SALHER ratchet index (0 for first spend, +1 per spend) */
+  /** Monotonic on-chain SARAS ratchet index (0 for first spend, +1 per spend) */
   stateIndex: bigint;
   /** Current DAA score from node RPC */
   currentDaaScore: bigint;
@@ -176,15 +176,15 @@ export interface BuildSalherTxParams {
 }
 
 /**
- * Build a canonical `SALHER_TX` transaction payload and authorize it via WASM SALHER.
+ * Build a canonical `SARAS_TX` transaction payload and authorize it via WASM SARAS.
  */
-export async function buildSalherTransaction(params: BuildSalherTxParams): Promise<Uint8Array> {
+export async function buildSarasTransaction(params: BuildSarasTxParams): Promise<Uint8Array> {
   const skHex = typeof params.secretKey === 'string'
     ? params.secretKey.trim()
     : bytesToHex(params.secretKey);
 
   if (!/^[0-9a-fA-F]{64}$/.test(skHex)) {
-    throw new Error('SALHER master secret must be exactly 32 bytes (64 hexadecimal characters)');
+    throw new Error('SARAS master secret must be exactly 32 bytes (64 hexadecimal characters)');
   }
 
   const network = parseNetworkDomain(params.networkDomain);
@@ -203,7 +203,7 @@ export async function buildSalherTransaction(params: BuildSalherTxParams): Promi
     );
   }
 
-  const derivedSenderHex = await deriveSalherAddressHex(skHex);
+  const derivedSenderHex = await deriveSarasAddressHex(skHex);
   if (derivedSenderHex.toLowerCase() !== senderDecoded.rawAddressHex.toLowerCase()) {
     throw new Error('secretKey does not derive the supplied senderAddress');
   }
@@ -217,15 +217,15 @@ export async function buildSalherTransaction(params: BuildSalherTxParams): Promi
     throw new Error('amount must be greater than zero');
   }
 
-  if (fee < SALHER_TX_DEFAULTS.MIN_FEE_KANA) {
-    throw new Error(`fee must be at least ${SALHER_TX_DEFAULTS.MIN_FEE_KANA} kana`);
+  if (fee < SARAS_TX_DEFAULTS.MIN_FEE_KANA) {
+    throw new Error(`fee must be at least ${SARAS_TX_DEFAULTS.MIN_FEE_KANA} kana`);
   }
 
   const expiryDaaScore = currentDaaScore + FLASH_EXPIRY_BUFFER;
   assertU64(expiryDaaScore, 'expiryDaaScore');
 
-  const fields: SalherTxFields = {
-    version: SALHER_TX_VERSION,
+  const fields: SarasTxFields = {
+    version: SARAS_TX_VERSION,
     senderAddr: senderDecoded.rawAddress,
     recipientAddr: recipientDecoded.rawAddress,
     amount,
@@ -234,8 +234,8 @@ export async function buildSalherTransaction(params: BuildSalherTxParams): Promi
     expiryDaaScore,
   };
 
-  const signingBytes = computeSalherSigningBytes(fields, network.domain);
-  const authHex = await authorizeSalher({
+  const signingBytes = computeSarasSigningBytes(fields, network.domain);
+  const authHex = await authorizeSaras({
     masterSecretHex: skHex,
     senderAddrHex: senderDecoded.rawAddressHex,
     signingBytesHex: bytesToHex(signingBytes),
@@ -249,12 +249,12 @@ export async function buildSalherTransaction(params: BuildSalherTxParams): Promi
   const expectedPayloadLen = epoch === 0n ? 2338 : 2322;
   if (authPayload.length !== expectedPayloadLen) {
     throw new Error(
-      `Invalid SALHER payload size: expected ${expectedPayloadLen} bytes for state_index=${stateIndex}, got ${authPayload.length}`,
+      `Invalid SARAS payload size: expected ${expectedPayloadLen} bytes for state_index=${stateIndex}, got ${authPayload.length}`,
     );
   }
 
   return concat(
-    SALHER_TX_MAGIC,
+    SARAS_TX_MAGIC,
     u16LE(fields.version),
     fields.senderAddr,
     fields.recipientAddr,
@@ -267,20 +267,20 @@ export async function buildSalherTransaction(params: BuildSalherTxParams): Promi
   );
 }
 
-/** Build and hex-encode a `SALHER_TX` transaction payload for `submitSalherTransaction`. */
-export async function buildSalherTransactionHex(params: BuildSalherTxParams): Promise<string> {
-  const bytes = await buildSalherTransaction(params);
+/** Build and hex-encode a `SARAS_TX` transaction payload for `submitSarasTransaction`. */
+export async function buildSarasTransactionHex(params: BuildSarasTxParams): Promise<string> {
+  const bytes = await buildSarasTransaction(params);
   return bytesToHex(bytes);
 }
 
-export const SALHER_TX_DEFAULTS = {
+export const SARAS_TX_DEFAULTS = {
   MIN_FEE_KANA: 1000n,
   getExpiryFor: (current: bigint) => current + FLASH_EXPIRY_BUFFER,
 };
 
 // Backwards-compatible aliases
-export const buildFlashTransaction = buildSalherTransaction;
-export const buildFlashTransactionHex = buildSalherTransactionHex;
-export const FLASH_TX_DEFAULTS = SALHER_TX_DEFAULTS;
-export type StarkFlashTxFields = SalherTxFields;
-export type BuildStarkFlashTxParams = BuildSalherTxParams;
+export const buildFlashTransaction = buildSarasTransaction;
+export const buildFlashTransactionHex = buildSarasTransactionHex;
+export const FLASH_TX_DEFAULTS = SARAS_TX_DEFAULTS;
+export type StarkFlashTxFields = SarasTxFields;
+export type BuildStarkFlashTxParams = BuildSarasTxParams;
