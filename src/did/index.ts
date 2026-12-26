@@ -173,6 +173,7 @@ export async function proveDidSarasOperation(params: {
   document: string;
   version: number;
   timestamp: number;
+  stateIndex?: bigint | number;
 }): Promise<{ proofHex: string; challengeHex: string }> {
   const skHex = typeof params.secretKey === 'string' ? params.secretKey.trim() : bytesToHex(params.secretKey);
   if (!/^[0-9a-fA-F]{64}$/.test(skHex)) {
@@ -200,7 +201,10 @@ export async function proveDidSarasOperation(params: {
     params.timestamp,
   );
   const challengeHex = bytesToHex(challengeBytes);
-  const stateIndex = BigInt(params.version - 1);
+  const stateIndex = params.stateIndex !== undefined ? BigInt(params.stateIndex) : BigInt(params.version - 1);
+  if (stateIndex < 0n) {
+    throw new Error('SARAS stateIndex must be non-negative');
+  }
   const proofHex = await authorizeSaras({
     masterSecretHex: skHex,
     senderAddrHex: decoded.rawAddressHex,
