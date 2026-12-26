@@ -154,7 +154,7 @@ export function didStarkChallengeHash(
   putU64LE(out, version);
   putU64LE(out, timestamp);
 
-  const domain = new TextEncoder().encode('SAHYADRI_DID_SARAS_CHALLENGE_V1');
+  const domain = new TextEncoder().encode('SAHYADRI_DID_SARAS_CHALLENGE');
   const combined = new Uint8Array(domain.length + out.length);
   combined.set(domain, 0);
   combined.set(out, domain.length);
