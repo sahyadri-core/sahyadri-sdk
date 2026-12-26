@@ -23,7 +23,7 @@ const recipient = await secretKeyToAddress(recipientSk, 'csm');
 assert.ok(sender.address.startsWith('csm1'));
 assert.notEqual(sender.address, recipient.address);
 
-// 1. Build SARAS_TX at epoch 0, out-of-order slot 5 (stateIndex = 5, 2338 B payload)
+// 1. Build SARAS_TX at epoch 0, out-of-order slot 5 (stateIndex = 5, 2354 B payload)
 const tx0 = await buildSarasTransaction({
   secretKey: senderSk,
   senderAddress: sender.address,
@@ -37,8 +37,8 @@ const tx0 = await buildSarasTransaction({
 
 assert.deepEqual(tx0.slice(0, 8), SARAS_TX_MAGIC);
 const authLen0 = new DataView(tx0.buffer, tx0.byteOffset).getUint32(106, true);
-assert.equal(authLen0, 2338);
-assert.equal(tx0.length, 110 + 2338);
+assert.equal(authLen0, 2354);
+assert.equal(tx0.length, 110 + 2354);
 
 const signingBytes0 = computeSarasSigningBytes(
   {

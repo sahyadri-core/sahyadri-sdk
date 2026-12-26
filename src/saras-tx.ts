@@ -4,7 +4,7 @@
  * Matches `consensus/core/src/tx.rs` (`SarasTransaction`) byte-for-byte:
  * - Zero public keys / zero Dilithium or ECDSA signatures
  * - Stateful QROM ratchet (`state_index`: 0, 1, 2, ...)
- * - Canonical 2338 B epoch-0 payload (state_index < 16); 2322 B steady-state payload (state_index >= 16)
+ * - Canonical 2354 B epoch-0 payload (state_index < 16); 2322 B steady-state payload (state_index >= 16)
  */
 
 import { sha3_256 } from '@noble/hashes/sha3.js';
@@ -246,7 +246,7 @@ export async function buildSarasTransaction(params: BuildSarasTxParams): Promise
 
   const authPayload = hexToBytes(authHex);
   const epoch = stateIndex / 16n;
-  const expectedPayloadLen = epoch === 0n ? 2338 : 2322;
+  const expectedPayloadLen = epoch === 0n ? 2354 : 2322;
   if (authPayload.length !== expectedPayloadLen) {
     throw new Error(
       `Invalid SARAS payload size: expected ${expectedPayloadLen} bytes for state_index=${stateIndex}, got ${authPayload.length}`,
