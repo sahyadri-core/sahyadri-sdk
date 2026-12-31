@@ -193,3 +193,37 @@ export function decodeAddressPayload(address: string): string {
   const { version, rawAddressHex } = decodeSignaturelessAddress(address);
   return version.toString(16).padStart(2, '0') + rawAddressHex;
 }
+
+export interface SecretKeyAddressCheck {
+  matches: boolean;
+  prefix: 'csm' | 'csmtest' | 'csmsim' | 'csmdev';
+  derivedAddress: string;
+  derivedRawHex: string;
+  suppliedAddress: string;
+  suppliedRawHex: string;
+}
+
+/**
+ * Verify that a 32-byte SARAS master secret derives the supplied Bech32m signatureless address.
+ */
+export async function verifySecretKeyAddress(
+  masterSecret32: Uint8Array | string,
+  csmAddress: string,
+): Promise<SecretKeyAddressCheck> {
+  const decoded = decodeSignaturelessAddress(csmAddress);
+  const prefix = (
+    ['csm', 'csmtest', 'csmsim', 'csmdev'].includes(decoded.prefix) ? decoded.prefix : 'csm'
+  ) as 'csm' | 'csmtest' | 'csmsim' | 'csmdev';
+  const { address: derivedAddress, rawAddressHex: derivedRawHex } = await secretKeyToAddress(
+    masterSecret32,
+    prefix,
+  );
+  return {
+    matches: derivedRawHex.toLowerCase() === decoded.rawAddressHex.toLowerCase(),
+    prefix,
+    derivedAddress,
+    derivedRawHex,
+    suppliedAddress: csmAddress.trim(),
+    suppliedRawHex: decoded.rawAddressHex,
+  };
+}
